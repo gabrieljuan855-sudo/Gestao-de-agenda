@@ -44,6 +44,11 @@ export default function Entrada({
   const [erro, setErro] = useState(null)
   const [esclarecendo, setEsclarecendo] = useState(false)
   const [sugestao, setSugestao] = useState(null)
+  // Qual destino está aberto. Os três blocos (próxima ação, aguardando,
+  // agendar) empilhados davam mais de uma tela de altura e obrigavam a
+  // rolar o painel a cada item; um seletor no alto e só os campos do
+  // escolhido cabem na tela do computador sem rolagem.
+  const [destino, setDestino] = useState('acao')
 
   const item = itens[Math.min(indice, Math.max(itens.length - 1, 0))] || null
 
@@ -67,6 +72,8 @@ export default function Entrada({
     setHora(evento && !evento.allDay ? toTimeInput(evento.start) : '')
     setDiaInteiro(Boolean(evento?.allDay))
     setDataFim(evento?.allDay ? toDateInput(evento.end) : '')
+    // Se o texto já traz dia e hora, o mais provável é agendar.
+    setDestino(evento ? 'agendar' : 'acao')
     setErro(null)
     setSugestao(null)
   }, [item?.id])
@@ -110,6 +117,7 @@ export default function Entrada({
       if (proposta.quem) setQuem(proposta.quem)
       if (proposta.date) setData(proposta.date)
       if (proposta.time) setHora(proposta.time)
+      if (DESTINO_DO_TIPO[proposta.tipo]) setDestino(DESTINO_DO_TIPO[proposta.tipo])
     } catch (err) {
       setErro(
         err.transiente
@@ -194,8 +202,28 @@ export default function Entrada({
 
       <div className="entrada-secao">Se não, isto vira:</div>
 
+      {/* Botão segmentado do MD3: escolher uma entre poucas opções irmãs. */}
+      <div className="entrada-destinos" role="group" aria-label="Isto vira">
+        {DESTINOS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            aria-pressed={destino === d.id}
+            className={destino === d.id ? 'is-escolhido' : ''}
+            onClick={() => setDestino(d.id)}
+            title={d.dica}
+          >
+            {/* O ✓ é o do MD3: só a cor de fundo não basta no tema claro,
+                onde o contêiner da seleção fica perto da superfície. */}
+            {destino === d.id && <span aria-hidden="true">✓ </span>}
+            {d.rotulo}
+          </button>
+        ))}
+      </div>
+
+      {destino === 'acao' && (
       <div className="entrada-bloco">
-        <div className="entrada-bloco-titulo">Próxima ação — eu que faço</div>
+        <div className="entrada-bloco-titulo">Eu que faço — prioridade e contexto</div>
         {/* Prioridade decidida aqui, antes de arquivar: sem isso a tarefa
             nascia sempre em "Média" e só ganhava a prioridade certa numa
             segunda passada pelo editor. */}
@@ -283,9 +311,11 @@ export default function Entrada({
           É a próxima ação
         </button>
       </div>
+      )}
 
+      {destino === 'aguardando' && (
       <div className="entrada-bloco">
-        <div className="entrada-bloco-titulo">Aguardando — outra pessoa é que faz</div>
+        <div className="entrada-bloco-titulo">Outra pessoa é que faz</div>
         <input
           type="text"
           placeholder="Esperando quem?"
@@ -302,9 +332,11 @@ export default function Entrada({
           Estou esperando
         </button>
       </div>
+      )}
 
+      {destino === 'agendar' && (
       <div className="entrada-bloco">
-        <div className="entrada-bloco-titulo">Agendar — tem dia marcado</div>
+        <div className="entrada-bloco-titulo">Tem dia marcado</div>
         <label className="entrada-dia-inteiro">
           <input type="checkbox" checked={diaInteiro} onChange={(e) => setDiaInteiro(e.target.checked)} />
           Dia inteiro
@@ -344,6 +376,7 @@ export default function Entrada({
           Pôr na agenda
         </button>
       </div>
+      )}
 
       <div className="entrada-secao">Ou ainda:</div>
       <div className="entrada-outros">
@@ -378,6 +411,14 @@ export default function Entrada({
     </div>
   )
 }
+
+const DESTINOS = [
+  { id: 'acao', rotulo: 'Próxima ação', dica: 'Uma ação sua — vai para Próximas.' },
+  { id: 'aguardando', rotulo: 'Aguardando', dica: 'Outra pessoa é que faz — vai para Aguardando.' },
+  { id: 'agendar', rotulo: 'Agendar', dica: 'Tem dia e hora — vai para o Google Agenda.' },
+]
+
+const DESTINO_DO_TIPO = { acao: 'acao', aguardando: 'aguardando', agendar: 'agendar' }
 
 const ROTULO_TIPO = {
   acao: 'uma próxima ação sua',
