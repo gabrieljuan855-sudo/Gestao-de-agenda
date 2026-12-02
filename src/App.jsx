@@ -1341,26 +1341,31 @@ export default function App() {
         </div>
       </div>
 
+      {/* O filtro de agenda fica fora das colunas, numa linha própria: dentro
+          da coluna da agenda ele empurrava o cartão dela para baixo, e o
+          painel de trabalho ao lado começava uns 40px acima — os dois quadros
+          desalinhados. */}
+      {agendasVisiveis.length > 1 && (
+        <div className="filtro-agendas">
+          <SeletorDeAgenda
+            agendas={agendasVisiveis}
+            valor={agendaSelecionada?.id || null}
+            onChange={setAgendaFiltro}
+            rotulo="Mostrando"
+            rotuloTodas="Todas as agendas"
+          />
+          {agendaSelecionada && (
+            <button type="button" className="filtro-agendas-limpar" onClick={() => setAgendaFiltro(null)}>
+              Ver todas
+            </button>
+          )}
+        </div>
+      )}
+
       <div className={`workspace workspace--${view}`}>
         <div className="workspace-main">
           {/* `key={view}` reseta o limite de erro ao trocar de aba: um erro na
               Semana não deve continuar bloqueando depois de voltar para o Dia. */}
-          {agendasVisiveis.length > 1 && (
-            <div className="filtro-agendas">
-              <SeletorDeAgenda
-                agendas={agendasVisiveis}
-                valor={agendaSelecionada?.id || null}
-                onChange={setAgendaFiltro}
-                rotulo="Mostrando"
-                rotuloTodas="Todas as agendas"
-              />
-              {agendaSelecionada && (
-                <button type="button" className="filtro-agendas-limpar" onClick={() => setAgendaFiltro(null)}>
-                  Ver todas
-                </button>
-              )}
-            </div>
-          )}
 
           {/* A roupa do dia é a de hoje: só na tela inicial (o Dia de hoje),
               não ao folhear outros dias, e só de manhã cedo. */}

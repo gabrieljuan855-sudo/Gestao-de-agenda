@@ -425,6 +425,7 @@ textarea:focus-visible,
 /* A tela de esclarecer. Cada decisão possível é um bloco com nome, para a
    escolha ser de olhar e não de lembrar — é o oposto do campo em branco. */
 .entrada-dois-minutos {
+  margin-top: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -442,25 +443,58 @@ textarea:focus-visible,
   color: var(--on-surface-variant);
 }
 
+/* Cada bloco é uma coluna com o mesmo respiro entre tudo (antes cada campo
+   trazia a sua margem, de 6, 8 ou 10px) e o botão que decide fica na ponta
+   direita, como as ações de um cartão do MD3: os três botões — "É a próxima
+   ação", "Estou esperando", "Pôr na agenda" — caem na mesma vertical que o
+   "Já fiz" lá em cima, em vez de cada um ter a largura do seu texto colado à
+   esquerda. */
 .entrada-bloco {
-  padding: 10px;
-  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
   border: 1px solid var(--outline-variant);
   border-radius: var(--shape-sm);
 }
+.entrada-bloco > button { align-self: flex-end; }
+.entrada-bloco > input { width: 100%; }
 
 .entrada-bloco-titulo {
   font-size: var(--label-md);
   color: var(--on-surface-variant);
-  margin-bottom: 8px;
 }
 
 .entrada-contextos {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin-bottom: 10px;
 }
+
+/* Prioridade é chip de escolha, do mesmo tamanho dos contextos logo abaixo
+   (32dp). Era uma pílula de 22px ao lado de chips de 40px, e a marca da
+   escolhida era uma borda de 2px que mudava o tamanho dela ao clicar. */
+.entrada-prioridade {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+}
+.entrada-prioridade.is-escolhido { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+
+.entrada-ajuda { margin-top: 10px; }
+
+.entrada-navegacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: var(--label-md);
+  color: var(--on-surface-variant);
+}
+.entrada-navegacao button { min-height: 32px; padding: 4px 12px; font-size: var(--label-md); }
 
 /* Chip de seleção: aqui o uso é o do MD3 mesmo — escolher um valor entre
    vários —, diferente de navegar, que é trabalho de aba ou de botão. Usado
@@ -481,6 +515,11 @@ textarea:focus-visible,
   flex: 1;
   min-width: 120px;
 }
+/* Na Entrada, chips e o campo de contexto novo na mesma altura (32dp),
+   também no computador — lá o chip herdava a altura de botão (40px) e a
+   linha da prioridade, logo acima, ficava com outra medida. */
+.entrada-contextos .pill-filtro { min-height: 32px; padding: 4px 12px; font-size: var(--label-md); }
+.entrada-contextos .entrada-contexto-novo { min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: var(--label-md); }
 
 .aguardando-lista {
   display: flex;
@@ -498,12 +537,14 @@ textarea:focus-visible,
   border-radius: var(--shape-sm);
 }
 
+/* Os destinos que dispensam campo dividem a linha em partes iguais: com
+   largura de texto, sobrava um buraco no fim da linha. */
 .entrada-outros {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 12px;
 }
+.entrada-outros button { padding-left: 6px; padding-right: 6px; }
 
 /* Confirmação depois de criar direto (compromisso ou próxima ação), com
    Desfazer — discreta de propósito, porque na maioria das vezes o palpite
