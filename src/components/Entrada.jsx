@@ -127,11 +127,32 @@ export default function Entrada({
   return (
     <div>
       {/* Sem título aqui: a aba do painel já diz "Entrada", e o contador dela
-          já diz quantos itens esperam decisão. A posição só aparece com mais
-          de um item — com um só, "item 1 de 1" não informa nada. */}
+          já diz quantos itens esperam decisão. A posição e o folhear só
+          aparecem com mais de um item — com um só, "item 1 de 1" não informa
+          nada. Folhear fica em cima, junto da posição: embaixo, misturado
+          aos destinos (Algum dia, Lixo...), "Depois" parecia mais um lugar
+          para onde o item vai, e caía sozinho numa linha. */}
       {itens.length > 1 && (
-        <div className="muted" style={{ fontSize: 'var(--label-sm)', marginBottom: 6 }}>
-          Item {indice + 1} de {itens.length}
+        <div className="entrada-navegacao">
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() => setIndice((i) => (i - 1 + itens.length) % itens.length)}
+            title="Mostra o item anterior da Entrada, sem decidir nada sobre este ainda."
+          >
+            ‹ Anterior
+          </button>
+          <span>
+            Item {indice + 1} de {itens.length}
+          </span>
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() => setIndice((i) => (i + 1) % itens.length)}
+            title="Mostra o próximo item da Entrada, sem decidir nada sobre este ainda."
+          >
+            Depois ›
+          </button>
         </div>
       )}
       <label className="field">
@@ -150,7 +171,7 @@ export default function Entrada({
           type="button"
           onClick={pedirAjuda}
           disabled={esclarecendo || salvando}
-          style={{ marginBottom: 12 }}
+          className="entrada-ajuda"
           title="Pede pra IA sugerir contexto, prazo ou tipo — você ainda confirma antes de arquivar."
         >
           {esclarecendo ? 'Pensando...' : '✨ Não sei o que fazer com isso'}
@@ -178,13 +199,13 @@ export default function Entrada({
         {/* Prioridade decidida aqui, antes de arquivar: sem isso a tarefa
             nascia sempre em "Média" e só ganhava a prioridade certa numa
             segunda passada pelo editor. */}
-        <div className="entrada-contextos" style={{ marginBottom: 8 }}>
+        <div className="entrada-contextos">
           {PRIORITIES.map((p) => (
             <button
               key={p.id}
               type="button"
-              className={`pill ${p.id}`}
-              style={{ border: priority === p.id ? '2px solid var(--text-primary)' : '1px solid transparent' }}
+              className={`pill ${p.id} entrada-prioridade${priority === p.id ? ' is-escolhido' : ''}`}
+              aria-pressed={priority === p.id}
               onClick={() => setPriority(p.id)}
               title={`Prioridade ${p.label} para esta próxima ação.`}
             >
@@ -225,7 +246,6 @@ export default function Entrada({
           value={projeto}
           onChange={(e) => setProjeto(e.target.value)}
           list="entrada-projetos"
-          style={{ width: '100%', marginBottom: 8 }}
           title="Agrupa esta ação com outras do mesmo projeto (etiqueta livre, ex.: caso-maria)."
         />
         <datalist id="entrada-projetos">
@@ -241,7 +261,6 @@ export default function Entrada({
           placeholder="quanto tempo leva? em minutos (opcional)"
           value={duracao}
           onChange={(e) => setDuracao(e.target.value)}
-          style={{ width: '100%', marginBottom: 8 }}
           title="Ajuda o filtro de tempo livre a sugerir esta ação quando você tiver esse tempo de sobra."
         />
         <button
@@ -272,7 +291,6 @@ export default function Entrada({
           placeholder="Esperando quem?"
           value={quem}
           onChange={(e) => setQuem(e.target.value)}
-          style={{ width: '100%', marginBottom: 8 }}
           title="Nome de quem precisa responder ou entregar algo antes de você continuar."
         />
         <button
@@ -311,7 +329,6 @@ export default function Entrada({
         <button
           type="button"
           disabled={!podeArquivar || !data || (!diaInteiro && !hora) || (diaInteiro && dataFim && dataFim < data)}
-          style={{ marginTop: 8 }}
           onClick={() =>
             executar(() =>
               onAgendar(
@@ -328,6 +345,7 @@ export default function Entrada({
         </button>
       </div>
 
+      <div className="entrada-secao">Ou ainda:</div>
       <div className="entrada-outros">
         <button
           type="button"
@@ -353,22 +371,6 @@ export default function Entrada({
           title="Exclui de vez. Não tem desfazer."
         >
           Lixo
-        </button>
-        <button
-          type="button"
-          disabled={salvando || itens.length < 2}
-          onClick={() => setIndice((i) => (i - 1 + itens.length) % itens.length)}
-          title="Mostra o item anterior da Entrada, sem decidir nada sobre este ainda."
-        >
-          Anterior
-        </button>
-        <button
-          type="button"
-          disabled={salvando || itens.length < 2}
-          onClick={() => setIndice((i) => (i + 1) % itens.length)}
-          title="Mostra o próximo item da Entrada, sem decidir nada sobre este ainda."
-        >
-          Depois
         </button>
       </div>
 
