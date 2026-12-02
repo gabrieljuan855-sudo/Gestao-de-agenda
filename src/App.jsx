@@ -1334,33 +1334,32 @@ export default function App() {
           onToday={() => setReference(new Date())}
         />
 
+        {/* O filtro de agenda mora na barra de cima, junto da troca de vista:
+            numa linha própria entre a barra e a agenda ele comia uns 40px da
+            altura, e no computador isso fazia a semana não caber na tela. */}
+        {agendasVisiveis.length > 1 && (
+          <div className="filtro-agendas">
+            <SeletorDeAgenda
+              agendas={agendasVisiveis}
+              valor={agendaSelecionada?.id || null}
+              onChange={setAgendaFiltro}
+              rotulo="Mostrando"
+              rotuloTodas="Todas as agendas"
+            />
+            {agendaSelecionada && (
+              <button type="button" className="filtro-agendas-limpar" onClick={() => setAgendaFiltro(null)}>
+                Ver todas
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="app-topo-acoes">
           <button type="button" onClick={() => setShowCalendarSettings(true)}>Agendas</button>
           <button type="button" onClick={() => setEditandoHorario(true)}>Horário</button>
           <button type="button" onClick={signOut}>Sair</button>
         </div>
       </div>
-
-      {/* O filtro de agenda fica fora das colunas, numa linha própria: dentro
-          da coluna da agenda ele empurrava o cartão dela para baixo, e o
-          painel de trabalho ao lado começava uns 40px acima — os dois quadros
-          desalinhados. */}
-      {agendasVisiveis.length > 1 && (
-        <div className="filtro-agendas">
-          <SeletorDeAgenda
-            agendas={agendasVisiveis}
-            valor={agendaSelecionada?.id || null}
-            onChange={setAgendaFiltro}
-            rotulo="Mostrando"
-            rotuloTodas="Todas as agendas"
-          />
-          {agendaSelecionada && (
-            <button type="button" className="filtro-agendas-limpar" onClick={() => setAgendaFiltro(null)}>
-              Ver todas
-            </button>
-          )}
-        </div>
-      )}
 
       <div className={`workspace workspace--${view}`}>
         <div className="workspace-main">

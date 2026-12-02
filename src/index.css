@@ -485,6 +485,34 @@ textarea:focus-visible,
 
 .entrada-ajuda { margin-top: 10px; }
 
+/* Botão segmentado do MD3 (40dp, cantos só nas pontas, divisória de 1px):
+   é o componente para escolher uma entre poucas opções irmãs, e a escolhida
+   ganha o fundo de seleção — não uma borda, que mudaria a medida. */
+.entrada-destinos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+.entrada-destinos button {
+  min-height: 40px;
+  padding: 6px 4px;
+  border-radius: 0;
+  margin-left: -1px;
+  font-size: var(--body-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entrada-destinos button:first-child { margin-left: 0; border-radius: var(--shape-full) 0 0 var(--shape-full); }
+.entrada-destinos button:last-child { border-radius: 0 var(--shape-full) var(--shape-full) 0; }
+.entrada-destinos button.is-escolhido {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+  z-index: 1;
+}
+
 .entrada-navegacao {
   display: flex;
   align-items: center;
@@ -2773,7 +2801,7 @@ textarea.nota-corpo:focus-visible { outline: none; }
    coluna de 1180px no meio da tela, os botões redondos soltos à direita e os
    painéis abrindo como balão por cima da agenda. */
 @media (min-width: 701px) {
-  :root { --rail-largura: 88px; }
+  :root { --rail-largura: 88px; --altura-da-agenda: calc(100vh - 102px); }
 
   /* A tela inteira é usada: a barra de navegação ocupa a borda esquerda e o
      conteúdo vai até a direita, sem a coluna estreita centralizada. */
@@ -2786,6 +2814,8 @@ textarea.nota-corpo:focus-visible { outline: none; }
   /* Barra superior: saudação, período e configurações numa linha só. */
   .app-topo { flex-wrap: nowrap; gap: 24px; margin-bottom: 16px; }
   .app-topo .period-bar { flex: 1; flex-basis: auto; min-width: 0; }
+  .app-topo .filtro-agendas,
+  .app-topo .app-head-title { flex: 0 0 auto; }
   /* A margem negativa tira o respiro do botão fantasma: o ícone, não o botão,
      é que deve alinhar com a borda direita do conteúdo. */
   .app-topo-acoes { display: flex; gap: 4px; flex-shrink: 0; margin-right: -12px; }
@@ -2810,7 +2840,10 @@ textarea.nota-corpo:focus-visible { outline: none; }
   .trabalho {
     position: sticky;
     top: 16px;
-    max-height: calc(100vh - 32px);
+    /* Mesma altura da Semana e do Mês ao lado (ver --altura-da-agenda): com
+       100vh - 32px o painel passava do fim da tela por toda a altura da barra
+       de cima, e a página inteira ganhava rolagem só por causa dele. */
+    max-height: var(--altura-da-agenda);
     overflow-y: auto;
   }
   /* As abas ficam presas no alto do painel enquanto a lista rola embaixo. */
@@ -2824,9 +2857,12 @@ textarea.nota-corpo:focus-visible { outline: none; }
   /* Semana e Mês vão até o fim da tela: a grade baixa de antes deixava meia
      tela vazia embaixo e cortava cada dia em poucos compromissos. A altura
      real da grade decide quantos cabem por dia (ver capacidade.js). */
+  /* A conta: 16px de respiro em cima + a barra de cima (~38px) + 16px até a
+     agenda + 32px de respiro embaixo. Com o filtro de agenda numa linha
+     própria a conta não fechava e a página rolava uns 40px. */
   .workspace--week .workspace-main > .card,
   .workspace--month .workspace-main > .card {
-    height: calc(100vh - 100px);
+    height: var(--altura-da-agenda);
     min-height: 480px;
     display: flex;
     flex-direction: column;
@@ -3073,7 +3109,12 @@ textarea.nota-corpo:focus-visible { outline: none; }
 .projeto-arquivo-novo input { flex: 1 1 140px; min-width: 0; }
 
 /* ---------- filtro por agenda e vista Lista ---------- */
-.filtro-agendas { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.filtro-agendas { display: flex; align-items: center; gap: 8px; }
+/* Na barra de cima: no celular é uma linha inteira embaixo do período; no
+   computador vira mais um item da linha (ver o bloco "computador"). */
+@media (max-width: 700px) {
+  .app-topo .filtro-agendas { flex-basis: 100%; min-width: 0; }
+}
 .filtro-agendas-limpar {
   border: none;
   background: transparent;
