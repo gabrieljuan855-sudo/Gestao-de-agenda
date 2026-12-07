@@ -35,6 +35,8 @@ import {
   continuarDeOndeParei,
   proximosPassos,
   diasAte,
+  faltaParaOPrazo,
+  haQuantoTempo,
 } from './projetos.js'
 
 const PROXIMAS = 'l-proximas'
@@ -553,5 +555,24 @@ describe('diasAte', () => {
     expect(diasAte('2026-12-01', agora)).toBe(-6)
     expect(diasAte('2027-01-31', agora)).toBe(55)
     expect(diasAte('amanhã', agora)).toBeNull()
+  })
+})
+
+describe('prazo e tempo ditos em palavras', () => {
+  const agora = new Date(2026, 11, 7, 15)
+  it('faltaParaOPrazo', () => {
+    expect(faltaParaOPrazo('2027-01-31', agora)).toBe('faltam 55 dias')
+    expect(faltaParaOPrazo('2026-12-08', agora)).toBe('vence amanhã')
+    expect(faltaParaOPrazo('2026-12-07', agora)).toBe('vence hoje')
+    expect(faltaParaOPrazo('2026-12-06', agora)).toBe('venceu ontem')
+    expect(faltaParaOPrazo('2026-12-04', agora)).toBe('venceu há 3 dias')
+    expect(faltaParaOPrazo(null, agora)).toBe('')
+  })
+
+  it('haQuantoTempo conta dias de calendário', () => {
+    expect(haQuantoTempo(new Date(2026, 11, 7, 1).toISOString(), agora)).toBe('hoje')
+    expect(haQuantoTempo(new Date(2026, 11, 6, 23).toISOString(), agora)).toBe('ontem')
+    expect(haQuantoTempo(new Date(2026, 10, 6, 12).toISOString(), agora)).toBe('há 31 dias')
+    expect(haQuantoTempo('quebrado', agora)).toBe('')
   })
 })

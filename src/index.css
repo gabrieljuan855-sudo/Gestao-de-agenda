@@ -2668,8 +2668,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
 /* ---------- Projetos ----------
    A lista é de linhas clicáveis inteiras (cada uma abre a página do projeto),
    não de chips: chip é filtro/seleção no MD3, e aqui a ação é navegar. */
-.projetos { display: flex; flex-direction: column; gap: 14px; }
-.projetos section { display: flex; flex-direction: column; gap: 6px; }
 
 .projetos-novo { display: flex; gap: 8px; }
 .projetos-novo input { flex: 1; min-width: 0; }
@@ -2682,7 +2680,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.projetos-concluidos summary { cursor: pointer; margin-bottom: 6px; }
 
 .projetos-lista { display: flex; flex-direction: column; gap: 6px; }
 
@@ -2706,15 +2703,15 @@ textarea.nota-corpo:focus-visible { outline: none; }
 .projeto-linha-acao {
   font-size: var(--body-sm);
   color: var(--on-surface);
-  /* Uma "próxima ação" do tamanho de um parágrafo empurrava a lista inteira
-     para baixo: duas linhas bastam para reconhecer, o resto está no projeto. */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  /* Uma linha só: a lista é para reconhecer e trocar de projeto, não para
+     ler — o passo inteiro está na página dele. */
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
+.projeto-linha-acao.is-aviso { color: var(--important); }
+.projeto-linha-acao.is-apagada { color: var(--on-surface-variant); }
 .projeto-pill-parado { background: var(--important-container); color: var(--important); }
-.projeto-pill-atraso { background: var(--urgent-container); color: var(--urgent); }
 
 .projeto-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .projeto-titulo { margin: 0; font-family: var(--font-heading); overflow-wrap: anywhere; }
@@ -2776,16 +2773,11 @@ textarea.nota-corpo:focus-visible { outline: none; }
 }
 
 /* A tela de Projetos é mestre-detalhe: no celular (e em janela estreita) uma
-   coisa de cada vez — a lista, ou o projeto aberto. Com largura, as duas lado
-   a lado (ver bloco "computador" abaixo). */
+   coisa de cada vez. Com projeto aberto, só ele; sem, o Início dos projetos
+   e a lista embaixo dele. Com largura, lado a lado (ver "Projetos: tela"). */
+.projetos-tela { display: flex; flex-direction: column; gap: 20px; }
 .projetos-tela.tem-aberto .projetos-mestre { display: none; }
-.projetos-tela:not(.tem-aberto) .projetos-detalhe { display: none; }
-.projetos-vazio { padding: 48px 16px; text-align: center; }
-
-.projeto-colunas,
-.projeto-coluna { display: flex; flex-direction: column; gap: 14px; }
-.projeto-coluna section { display: flex; flex-direction: column; gap: 6px; }
-.projeto-resultado { margin: 0; flex-basis: 100%; }
+.projetos-tela:not(.tem-aberto) .projetos-detalhe { order: -1; }
 
 /* O fundo do painel já é da cor de --primary-container: pintar a linha
    selecionada com ele a deixava igual ao resto. A barra à esquerda é a marca. */
@@ -2931,10 +2923,12 @@ textarea.nota-corpo:focus-visible { outline: none; }
 
   .rail-btn.is-open,
   .rail-btn.is-atual { border: none; color: var(--on-surface); }
+  /* No tema claro --primary-container é a mesma cor do fundo da barra, e o
+     indicador sumia: a mistura com a primária o deixa visível nos dois. */
   .rail-btn.is-open .rail-btn-icon,
   .rail-btn.is-atual .rail-btn-icon,
   .rail-btn.is-live .rail-btn-icon {
-    background: var(--primary-container);
+    background: color-mix(in srgb, var(--primary) 18%, var(--surface-container));
     color: var(--on-primary-container);
   }
 
@@ -3044,38 +3038,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
   .period-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }
 
-/* Projetos lado a lado a partir de onde cabem os dois sem apertar. */
-@media (min-width: 1000px) {
-  .projetos-tela {
-    display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-  }
-  /* Mesma especificidade das regras de "uma de cada vez" acima, para vencer
-     por vir depois — com menos, a lista sumia mesmo havendo espaço. */
-  .projetos-tela.tem-aberto .projetos-mestre,
-  .projetos-tela:not(.tem-aberto) .projetos-detalhe { display: block; }
-  /* A lista fica parada enquanto o projeto rola ao lado. */
-  .projetos-mestre {
-    position: sticky;
-    top: 72px;
-    max-height: calc(100vh - 150px);
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-  .projeto-voltar { display: none; }
-}
-
-/* E o projeto em duas colunas quando o próprio detalhe tem largura. */
-@media (min-width: 1280px) {
-  .projeto-colunas {
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-  }
-}
 
 .entrada-dia-inteiro {
   display: flex;
@@ -3217,7 +3179,7 @@ textarea.nota-corpo:focus-visible { outline: none; }
 }
 
 
-/* ---------- Projetos: aviso de ação vaga e visão geral ---------- */
+/* ---------- Projetos: aviso de ação vaga ---------- */
 .projeto-destaque-texto {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -3235,26 +3197,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
   color: var(--important);
 }
 .projeto-aviso-ideia button { padding: 4px 12px; }
-
-.painel-geral { display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; }
-.painel-geral-bloco { display: flex; flex-direction: column; gap: 6px; }
-.painel-geral-linha {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--shape-sm);
-  background: var(--surface-raised);
-  color: var(--on-surface);
-  text-align: left;
-}
-.painel-geral-linha.is-aviso { box-shadow: inset 4px 0 0 var(--important); }
-.painel-geral-linha.is-urgente { box-shadow: inset 4px 0 0 var(--urgent); }
-.painel-geral-data { flex: 0 0 96px; font-size: var(--body-sm); color: var(--on-surface-variant); }
-.painel-geral-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
-.painel-geral-acao { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- Revisão: porta de entrada no painel e tela guiada ---------- */
 .revisao-entrada { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
@@ -3415,8 +3357,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
 .projeto-marco.is-feito .projeto-marco-titulo { text-decoration: line-through; color: var(--on-surface-muted); }
 .projeto-marco.is-atrasado { border-color: var(--urgent); }
 .projeto-marco.is-atrasado .projeto-evento-quando { color: var(--urgent); }
-.projeto-linha-marco { color: var(--on-surface-variant); }
-.projeto-linha-marco.is-atrasado { color: var(--urgent); }
 
 /* ---------- Avisos no computador ---------- */
 .avisos-config {
@@ -3433,8 +3373,6 @@ textarea.nota-corpo:focus-visible { outline: none; }
 .projeto-topo { align-items: flex-start; }
 .projeto-topo-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .projeto-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.projeto-pill-situacao { font-family: var(--font-body); font-size: var(--label-sm); background: var(--surface-variant); color: var(--on-surface-variant); }
-.projeto-configurar { flex-shrink: 0; }
 .projeto-destaque.is-vazio { box-shadow: inset 4px 0 0 var(--important); }
 .projeto-vazio { margin: 0; font-size: var(--body-sm); }
 .projeto-mais { align-self: flex-start; padding-left: 0; }
@@ -3778,37 +3716,6 @@ a.link-btn { display: inline-flex; align-items: center; min-height: 36px; font-s
 .projeto-aba.is-ativa .projeto-aba-contagem { background: var(--primary-container); color: var(--on-primary-container); }
 .projeto-painel { display: flex; flex-direction: column; gap: 16px; }
 
-/* A ficha em três linhas de rótulo e valor: o que é, em que pé está, quando. */
-.projeto-ficha-resumo {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--shape-md);
-  background: var(--surface-variant);
-}
-.projeto-ficha-resumo > div { display: contents; }
-.projeto-ficha-resumo dt { font-size: var(--label-md); color: var(--on-surface-variant); padding-top: 2px; }
-.projeto-ficha-resumo dd { margin: 0; font-size: var(--body-md); overflow-wrap: anywhere; }
-
-/* Os números do projeto, cada um a porta para a aba dele. */
-.projeto-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.projeto-numero {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--shape-md);
-  background: var(--surface-raised);
-  color: var(--on-surface);
-  text-align: left;
-}
-.projeto-numero strong { font-family: var(--font-heading); font-size: var(--title-lg); }
-.projeto-numero span { font-size: var(--label-md); color: var(--on-surface-variant); }
-.projeto-numero .projeto-numero-alerta { color: var(--urgent); font-weight: 600; }
 .projeto-linha-rotulo { display: block; }
 
 /* Linha de arquivo como botão: tocar abre o diálogo do arquivo. */
@@ -3883,8 +3790,6 @@ button.projeto-arquivo {
 .nota-anexos[open] > summary { margin-bottom: 6px; }
 
 /* Criar projeto: o campo e, embaixo, os modelos como chips de escolha. */
-.projetos-criar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.projetos-criar .projetos-novo { margin-bottom: 0; }
 .projetos-modelos { display: flex; flex-wrap: wrap; gap: 6px; }
 .projetos-modelo-dica { margin: 0; }
 
@@ -4041,3 +3946,286 @@ button.projeto-arquivo {
 }
 .look-do-dia.is-vazio .look-rotulo { font-size: var(--body-sm); }
 .look-do-dia.is-vazio .look-fechar { margin: 0 0 0 auto; }
+
+/* ================= Projetos: tela =================
+   Projetos é uma tela do app, como a Agenda (não mais a janela por cima
+   dela): a lista ao lado e o projeto aberto, ou o Início dos projetos. A
+   rolagem é a da página — havia duas barras de rolagem, a da janela e a da
+   lista, uma ao lado da outra. */
+
+/* Alinhada à esquerda, com o "Boa tarde" de cima; o teto de largura é para
+   as linhas não virarem uma faixa de ponta a ponta numa tela larga. */
+.projetos-tela { max-width: 1440px; }
+
+.projetos-nav { display: flex; flex-direction: column; gap: 12px; }
+.projetos-novo-botao { align-self: flex-start; }
+.projetos-grupo { display: flex; flex-direction: column; gap: 6px; }
+.projetos-recolhido summary { cursor: pointer; list-style-position: inside; }
+.projetos-recolhido[open] summary { margin-bottom: 6px; }
+
+/* "Início" e as linhas da lista: o selecionado leva a barra de cor à
+   esquerda, que é a marca de "onde estou" da lista. */
+.projetos-inicio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--on-surface);
+  font-weight: 600;
+  text-align: left;
+}
+.projetos-inicio.is-selecionado {
+  border-color: var(--primary);
+  box-shadow: inset 4px 0 0 var(--primary);
+  background: var(--surface-raised);
+}
+.projeto-linha { gap: 2px; padding: 8px 12px; }
+.projeto-linha-topo { flex-wrap: nowrap; justify-content: space-between; }
+.projeto-linha-nome { min-width: 0; overflow-wrap: anywhere; }
+/* O contador de atrasadas: um número só, discreto, na ponta da linha. As
+   pílulas de "sem ficha", "concluído com pendências" etc. saíram da lista
+   e moram no Início, onde se resolve. */
+.projeto-linha-atraso {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--shape-full);
+  background: var(--urgent-container);
+  color: var(--urgent);
+  font-size: var(--label-sm);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Início dos projetos ---------- */
+.inicio-projetos { display: flex; flex-direction: column; gap: 24px; padding-bottom: 8px; }
+.inicio-vazio { gap: 12px; }
+.inicio-titulo { margin: 0; font-family: var(--font-heading); }
+.inicio-sub { margin: 4px 0 0; }
+.inicio-bloco { display: flex; flex-direction: column; gap: 8px; }
+.inicio-em-dia { margin: 0; }
+
+.continuar-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.continuar-cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 112px;
+  padding: 14px 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-md);
+  background: var(--surface-raised);
+  color: var(--on-surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.continuar-nome { font-weight: 700; font-size: var(--body-lg); }
+.continuar-bilhete,
+.continuar-acao {
+  font-size: var(--body-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.continuar-bilhete { font-style: italic; }
+.continuar-acao.is-apagada { color: var(--important); }
+.continuar-quando { margin-top: auto; font-size: var(--label-sm); color: var(--on-surface-variant); }
+
+.inicio-lista { display: flex; flex-direction: column; gap: 6px; }
+.inicio-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-sm);
+  background: var(--surface-raised);
+  color: var(--on-surface);
+  text-align: left;
+}
+.inicio-data { flex: 0 0 124px; white-space: nowrap; font-size: var(--body-sm); color: var(--on-surface-variant); }
+.inicio-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: break-word; }
+.inicio-marco { color: var(--primary); }
+.inicio-motivos { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; flex-shrink: 1; min-width: 0; }
+.inicio-motivo {
+  padding: 2px 10px;
+  border-radius: var(--shape-full);
+  background: var(--surface-variant);
+  color: var(--on-surface-variant);
+  font-size: var(--label-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.inicio-motivo.is-urgente { background: var(--urgent-container); color: var(--urgent); }
+.inicio-motivo.is-aviso { background: var(--important-container); color: var(--important); }
+
+/* ---------- página do projeto ---------- */
+.projeto-pagina { display: flex; flex-direction: column; gap: 14px; }
+.projeto-topo { gap: 8px 16px; }
+.projeto-subtitulo { margin: 0; font-size: var(--body-sm); color: var(--on-surface-variant); }
+.projeto-subtitulo-marco.is-atrasado { color: var(--urgent); }
+.projeto-topo-acoes { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.projeto-topo-acoes button.is-ativo { background: var(--primary-container); color: var(--on-primary-container); border-color: var(--primary); }
+.botao-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-full);
+  color: var(--on-surface-variant);
+}
+.botao-icone:hover { background: color-mix(in srgb, var(--on-surface) var(--state-hover), transparent); }
+.projeto-assistente {
+  padding: 12px 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-md);
+  background: var(--surface-raised);
+}
+
+/* Onde parei: um papel na mesa, não um formulário — sem borda de campo, a
+   não ser ao escrever. */
+.onde-parei {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-md);
+  background: var(--surface-variant);
+}
+.onde-parei-cabeca { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.onde-parei-rotulo { font-size: var(--label-md); font-weight: 700; color: var(--on-surface-variant); text-transform: uppercase; letter-spacing: 0.04em; }
+.onde-parei textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--body-md);
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+.onde-parei textarea:focus-visible { outline: none; }
+.onde-parei:focus-within { border-color: var(--primary); }
+.onde-parei textarea::placeholder { color: var(--on-surface-variant); }
+
+.projeto-destaque-linha { display: flex; align-items: flex-start; gap: 8px; }
+.projeto-destaque-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.projeto-destaque .titulo-botao { font-weight: 700; font-size: var(--body-lg); text-align: left; }
+.projeto-destaque-atrasada { color: var(--urgent); font-weight: 600; }
+
+.projeto-colunas,
+.projeto-coluna { display: flex; flex-direction: column; gap: 16px; }
+.projeto-bloco { display: flex; flex-direction: column; gap: 6px; }
+.projeto-lateral .projeto-bloco + .projeto-bloco { padding-top: 14px; border-top: 1px solid var(--outline-variant); }
+
+/* O resultado esperado costuma ser um parágrafo: três linhas e um toque
+   para ler o resto. */
+.projeto-resultado {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  /* O botão do app é uma pílula (raio cheio): com overflow hidden, os cantos
+     arredondados comiam a primeira e a última letra das linhas. */
+  border-radius: 0;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: var(--body-md);
+  line-height: 1.5;
+  text-align: left;
+}
+.projeto-resultado.is-inteiro { display: block; }
+.projeto-resultado::after { display: none; }
+
+.projeto-recentes { display: flex; flex-direction: column; gap: 2px; }
+.projeto-recente {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--on-surface);
+  text-align: left;
+  text-decoration: none;
+}
+.projeto-recente:hover { background: color-mix(in srgb, var(--on-surface) var(--state-hover), transparent); }
+.projeto-recente-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--body-md); }
+
+/* Com largura: a lista ao lado e o projeto ao centro. */
+@media (min-width: 1000px) {
+  .projetos-tela {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  /* Mesma especificidade das regras de "uma de cada vez", para vencer por
+     vir depois — com menos, a lista sumia mesmo havendo espaço. */
+  .projetos-tela.tem-aberto .projetos-mestre { display: block; }
+  .projetos-tela:not(.tem-aberto) .projetos-detalhe { order: 0; }
+  /* A lista fica parada enquanto o projeto rola ao lado; só rola por dentro
+     se não couber na tela. */
+  .projetos-mestre {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 2px 4px 8px 2px;
+  }
+  .projeto-voltar { display: none; }
+  .projetos-detalhe { container-type: inline-size; }
+}
+
+/* O Início do projeto em duas colunas quando a própria página tem largura —
+   medida no contêiner, não na janela: a lista ao lado já come 300px. */
+@container (min-width: 760px) {
+  .projeto-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+}
+
+/* No celular o Início vem antes da lista, e o item "Início" da lista sobra. */
+@media (max-width: 999px) {
+  .projetos-inicio { display: none; }
+  /* "← Projetos" numa linha, o nome inteiro na de baixo: lado a lado, o
+     botão espremia o título em três linhas. */
+  .projeto-topo-texto { flex: 1 1 100%; }
+  .projeto-topo-acoes { width: 100%; }
+}
+
+/* Em tela de celular, data e motivos descem para baixo do nome: lado a lado
+   eles quebravam o nome do projeto no meio da palavra. */
+@media (max-width: 700px) {
+  .inicio-linha { flex-direction: column; align-items: stretch; gap: 4px; }
+  .inicio-data { flex-basis: auto; }
+  .inicio-motivos { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; text-align: left; }
+  .continuar-cartao { min-height: 0; }
+}

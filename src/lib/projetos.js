@@ -566,6 +566,27 @@ export function proximosPassos(lista) {
     .sort((a, b) => (b.atrasadas || 0) - (a.atrasadas || 0) || a.nome.localeCompare(b.nome))
 }
 
+// "faltam 55 dias", "vence hoje", "venceu há 3 dias": o prazo dito em tempo,
+// que é o que se precisa saber dele de relance.
+export function faltaParaOPrazo(prazo, now = new Date()) {
+  const dias = diasAte(prazo, now)
+  if (dias === null) return ''
+  if (dias === 0) return 'vence hoje'
+  if (dias === 1) return 'vence amanhã'
+  if (dias > 1) return `faltam ${dias} dias`
+  return dias === -1 ? 'venceu ontem' : `venceu há ${-dias} dias`
+}
+
+// "hoje", "ontem", "há 12 dias": quanto tempo faz que algo mexeu.
+export function haQuantoTempo(iso, now = new Date()) {
+  const t = iso ? new Date(iso) : null
+  if (!t || !Number.isFinite(t.getTime())) return ''
+  const dias = -diasAte(isoDoDia(t), now)
+  if (dias <= 0) return 'hoje'
+  if (dias === 1) return 'ontem'
+  return `há ${dias} dias`
+}
+
 // Dias de hoje até a data (negativo = já passou), contando dias de
 // calendário, não 24h: "amanhã" é 1 mesmo às 23h.
 export function diasAte(iso, now = new Date()) {
