@@ -87,8 +87,20 @@ uma pilha de branches que só atrapalha.
   no navegador, fica em `googleApi.js`. O `drive.file` **não** entra no
   `SCOPES` do login pelo navegador (a renovação silenciosa cairia pedindo
   consentimento); é pedido sob demanda (`pedirAcessoAosArquivos`).
-- Projeto: a página é um painel em abas (Resumo, Tarefas, Anotações,
-  Arquivos, Compromissos, Linha do tempo — `linhaDoTempoDoProjeto`). Toda
+- Projetos é uma **tela** do app, como a Agenda — não uma janela do trilho.
+  Agenda e Projetos são *destinos* do trilho (`destino: true` em `tools`,
+  marcados com `.is-atual`); o resto são ferramentas que abrem por cima. A
+  tela mora no endereço (`?tela=projetos&projeto=id`, `lugar` em `App.jsx`),
+  e a tela de Projetos é a casca `ProjetosPainel.jsx` com as partes em
+  `src/components/projetos/`. O Início dos projetos sai de
+  `continuarDeOndeParei`, `panoramaDosProjetos` (prazos e marcos) e
+  `precisaDeVoce` (uma linha por projeto — nunca um bloco por pergunta, que
+  repetia o mesmo projeto). O "onde parei" é o campo `ondeParei` da ficha
+  (`registrarOndeParei`), o mesmo para o app e para `atualizar_projeto`.
+  Tarefa com projeto não entra em Próximas; o que entra é uma linha por
+  projeto com o próximo passo dele (`proximosPassos`).
+- Projeto: a página é um painel em abas (Início, Tarefas, Anotações,
+  Arquivos, Linha do tempo — `linhaDoTempoDoProjeto`). Toda
   etiqueta usada vira ficha (`fichaParaEtiqueta`; o app cria depois de ler o
   Drive, o conector ao etiquetar), e "concluído com pendências" só é
   avisado, nunca corrigido sozinho. Modelos (Caso, POP, Ofício, Reunião de

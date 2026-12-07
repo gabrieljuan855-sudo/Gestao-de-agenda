@@ -55,7 +55,31 @@ export function normalizarProjeto(p, agora = new Date()) {
     ...(p.semIA === true ? { semIA: true } : {}),
     // Opcional como semIA: ficha sem marcos continua com o formato de antes.
     ...(Array.isArray(p.marcos) && normalizarMarcos(p.marcos).length ? { marcos: normalizarMarcos(p.marcos) } : {}),
+    ...(normalizarOndeParei(p.ondeParei) ? { ondeParei: normalizarOndeParei(p.ondeParei) } : {}),
   }
+}
+
+// ---------- onde parei ----------
+//
+// A "ponte de Hemingway" do Building a Second Brain: ao sair do projeto, uma
+// nota curta para quem volta — onde parou, o que vinha em seguida, o que ficou
+// em aberto. Sem ela, voltar a um projeto parado há semanas começa por
+// reconstruir de cabeça em que pé ele estava, e é aí que ele fica esquecido.
+// Curta de propósito: é um bilhete, não uma anotação (essas têm lugar próprio).
+export const LIMITE_ONDE_PAREI = 600
+
+export function normalizarOndeParei(o) {
+  if (!o || typeof o !== 'object' || typeof o.texto !== 'string') return null
+  const texto = o.texto.trim().slice(0, LIMITE_ONDE_PAREI).trim()
+  if (!texto) return null
+  const em = typeof o.em === 'string' && Number.isFinite(Date.parse(o.em)) ? o.em : null
+  return { texto, em }
+}
+
+// O valor a gravar na ficha: texto vazio apaga o bilhete (null some na
+// normalização), em vez de guardar um "onde parei" em branco.
+export function registrarOndeParei(texto, agora = new Date()) {
+  return normalizarOndeParei({ texto: typeof texto === 'string' ? texto : '', em: agora.toISOString() })
 }
 
 // ---------- marcos ----------
@@ -404,44 +428,171 @@ export function pareceIdeia(titulo) {
 const DIAS_ESQUECIDO = 14
 const DIAS_DE_PRAZO = 14
 
-// O que o painel geral mostra quando nenhum projeto está aberto: cada lista
-// é uma pergunta da revisão de projetos do GTD, respondida de olhar. Rotina
-// só entra em atrasadas e prazos — "parado", "sem resultado" e "esquecido"
-// são perguntas de quem tem chegada.
+// As perguntas da revisão de projetos do GTD, uma a uma. Moram aqui para o
+// panorama (usado pelo conector) e o "Precisa de você" (a tela) responderem
+// com o mesmo critério. Rotina só entra em atrasadas e prazos — "parado",
+// "sem resultado" e "esquecido" são perguntas de quem tem chegada.
+const ehAtivo = (p) => p.situacao === 'ativo'
+const ehProjetoAtivo = (p) => ehAtivo(p) && p.tipo !== 'rotina'
+const temAtrasadas = (p) => ehAtivo(p) && p.atrasadas > 0
+const estaParado = (p) => ehProjetoAtivo(p) && Boolean(p.semProximaAcao)
+const temAcaoVaga = (p) => ehProjetoAtivo(p) && pareceIdeia(p.proximaAcao?.title)
+const estaEsquecido = (p) =>
+  ehProjetoAtivo(p) && !p.semProximaAcao && p.diasSemAtividade !== null && p.diasSemAtividade !== undefined && p.diasSemAtividade >= DIAS_ESQUECIDO
+// Etiqueta sem ficha não tem onde guardar resultado: cobrar isso dela seria
+// repetir o aviso de "sem ficha" com outras palavras.
+const semResultado = (p) => ehProjetoAtivo(p) && !p.implicito && !p.resultado?.trim()
+
+function dataLocal(iso) {
+  const [a, m, d] = iso.split('-').map(Number)
+  return new Date(a, m - 1, d)
+}
+
+// O que o conector devolve na visão geral dos projetos: cada lista é uma
+// pergunta da revisão de projetos do GTD, respondida de olhar.
 export function panoramaDosProjetos(lista, tasks = [], now = new Date()) {
-  const ativos = (lista || []).filter((p) => p.situacao === 'ativo')
-  const projetos = ativos.filter((p) => p.tipo !== 'rotina')
+  const ativos = (lista || []).filter(ehAtivo)
   const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const limite = new Date(hoje.getTime() + DIAS_DE_PRAZO * 86400000)
   const porId = new Map(ativos.map((p) => [p.id, p]))
+  const naJanela = (data) => data >= hoje && data <= limite
 
   const prazos = []
   for (const p of ativos) {
-    if (!p.prazo) continue
-    const [a, m, d] = p.prazo.split('-').map(Number)
-    const data = new Date(a, m - 1, d)
-    if (data >= hoje && data <= limite) prazos.push({ projeto: p, titulo: 'Prazo do projeto', data })
+    if (p.prazo && naJanela(dataLocal(p.prazo))) prazos.push({ projeto: p, titulo: 'Prazo do projeto', data: dataLocal(p.prazo), tipo: 'prazo' })
+    // Marco é onde o projeto precisa estar numa data: some do horizonte se
+    // só o prazo final e as tarefas aparecem aqui.
+    for (const m of normalizarMarcos(p.marcos)) {
+      if (!m.feito && m.data && naJanela(dataLocal(m.data))) prazos.push({ projeto: p, titulo: m.titulo, data: dataLocal(m.data), tipo: 'marco', marco: m })
+    }
   }
   for (const t of tasks) {
     if (t.status === 'completed' || !t.due || !porId.has(t.projeto)) continue
     const data = new Date(String(t.due).slice(0, 10) + 'T00:00:00')
-    if (data >= hoje && data <= limite) prazos.push({ projeto: porId.get(t.projeto), titulo: t.title, data, task: t })
+    if (naJanela(data)) prazos.push({ projeto: porId.get(t.projeto), titulo: t.title, data, task: t, tipo: 'tarefa' })
   }
   prazos.sort((x, y) => x.data - y.data)
 
   return {
-    parados: projetos.filter((p) => p.semProximaAcao),
-    atrasados: ativos.filter((p) => p.atrasadas > 0),
+    parados: ativos.filter(estaParado),
+    atrasados: ativos.filter(temAtrasadas),
     prazos,
-    semResultado: projetos.filter((p) => !p.resultado?.trim()),
-    esquecidos: projetos.filter((p) => !p.semProximaAcao && p.diasSemAtividade !== null && p.diasSemAtividade >= DIAS_ESQUECIDO),
-    acaoVaga: projetos.filter((p) => pareceIdeia(p.proximaAcao?.title)),
+    semResultado: ativos.filter(semResultado),
+    esquecidos: ativos.filter(estaEsquecido),
+    acaoVaga: ativos.filter(temAcaoVaga),
     // Estes dois olham a lista inteira, e não só os ativos: são justamente
     // os projetos que saíram da vista por estarem marcados como concluídos
     // ou por nunca terem ganhado ficha.
     concluidosComPendencias: (lista || []).filter((p) => p.concluidoComPendencias),
     semFicha: (lista || []).filter((p) => p.implicito),
   }
+}
+
+// "Precisa de você": uma linha por projeto, com todos os motivos dele em
+// ordem de peso. O painel antigo tinha um bloco por pergunta, e o mesmo
+// projeto aparecia em até quatro deles — 4 projetos viravam 11 linhas, e a
+// tela lia como auditoria em vez de mesa de trabalho.
+const MOTIVOS = [
+  { id: 'atrasadas', tom: 'urgente', vale: temAtrasadas, texto: (p) => `${p.atrasadas} ${p.atrasadas === 1 ? 'atrasada' : 'atrasadas'}` },
+  {
+    id: 'marcoVencido',
+    tom: 'urgente',
+    vale: (p, hojeIso) => ehProjetoAtivo(p) && Boolean(proximoMarco(p.marcos, hojeIso)?.atrasado),
+    texto: () => 'marco vencido',
+  },
+  { id: 'semProximaAcao', tom: 'aviso', vale: estaParado, texto: () => 'sem próxima ação' },
+  {
+    id: 'concluidoComPendencias',
+    tom: 'aviso',
+    vale: (p) => Boolean(p.concluidoComPendencias),
+    texto: (p) => `concluído com ${p.pendentes} ${p.pendentes === 1 ? 'pendente' : 'pendentes'}`,
+  },
+  { id: 'acaoVaga', vale: temAcaoVaga, texto: () => 'próxima ação vaga' },
+  { id: 'parado', vale: estaEsquecido, texto: (p) => `parado há ${p.diasSemAtividade} dias` },
+  { id: 'semResultado', vale: semResultado, texto: () => 'sem resultado definido' },
+  { id: 'semFicha', vale: (p) => Boolean(p.implicito), texto: () => 'sem ficha' },
+]
+
+export function precisaDeVoce(lista, now = new Date()) {
+  const hojeIso = isoDoDia(now)
+  return (lista || [])
+    .map((p) => ({
+      projeto: p,
+      motivos: MOTIVOS.filter((m) => m.vale(p, hojeIso)).map((m) => ({ id: m.id, texto: m.texto(p), ...(m.tom ? { tom: m.tom } : {}) })),
+    }))
+    .filter((x) => x.motivos.length > 0)
+    .sort((a, b) => {
+      const peso = (x) => MOTIVOS.findIndex((m) => m.id === x.motivos[0].id)
+      return (
+        peso(a) - peso(b) ||
+        (b.projeto.atrasadas || 0) - (a.projeto.atrasadas || 0) ||
+        b.motivos.length - a.motivos.length ||
+        a.projeto.nome.localeCompare(b.projeto.nome)
+      )
+    })
+}
+
+function isoDoDia(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function quando(iso) {
+  const t = iso ? new Date(iso).getTime() : NaN
+  return Number.isFinite(t) ? t : 0
+}
+
+// "Continuar de onde parei": os projetos em andamento por onde a pessoa
+// passou por último. Primeiro os abertos neste aparelho (a lista de
+// recentes), depois os que mais se mexeram — quem nunca abriu nenhum ainda
+// vê os vivos, e não a ordem alfabética.
+export function continuarDeOndeParei(lista, recentesIds = [], n = 3) {
+  const ativos = (lista || []).filter(ehAtivo)
+  const porId = new Map(ativos.map((p) => [p.id, p]))
+  const recentes = (recentesIds || []).map((id) => porId.get(id)).filter(Boolean)
+  const vistos = new Set(recentes.map((p) => p.id))
+  const resto = ativos
+    .filter((p) => !vistos.has(p.id))
+    .sort((a, b) => Math.max(quando(b.ultimaAtividade), quando(b.ondeParei?.em)) - Math.max(quando(a.ultimaAtividade), quando(a.ondeParei?.em)))
+  return [...recentes, ...resto].slice(0, n)
+}
+
+// O próximo passo de cada projeto em andamento, para a aba Próximas: as
+// tarefas de projeto moram no projeto, mas sem nenhum sinal delas no dia a
+// dia o projeto inteiro saía de vista. Uma linha por projeto — o GTD pede
+// que a lista de próximas ações tenha o passo seguinte de cada um.
+export function proximosPassos(lista) {
+  return (lista || [])
+    .filter((p) => ehProjetoAtivo(p) && p.proximaAcao)
+    .sort((a, b) => (b.atrasadas || 0) - (a.atrasadas || 0) || a.nome.localeCompare(b.nome))
+}
+
+// "faltam 55 dias", "vence hoje", "venceu há 3 dias": o prazo dito em tempo,
+// que é o que se precisa saber dele de relance.
+export function faltaParaOPrazo(prazo, now = new Date()) {
+  const dias = diasAte(prazo, now)
+  if (dias === null) return ''
+  if (dias === 0) return 'vence hoje'
+  if (dias === 1) return 'vence amanhã'
+  if (dias > 1) return `faltam ${dias} dias`
+  return dias === -1 ? 'venceu ontem' : `venceu há ${-dias} dias`
+}
+
+// "hoje", "ontem", "há 12 dias": quanto tempo faz que algo mexeu.
+export function haQuantoTempo(iso, now = new Date()) {
+  const t = iso ? new Date(iso) : null
+  if (!t || !Number.isFinite(t.getTime())) return ''
+  const dias = -diasAte(isoDoDia(t), now)
+  if (dias <= 0) return 'hoje'
+  if (dias === 1) return 'ontem'
+  return `há ${dias} dias`
+}
+
+// Dias de hoje até a data (negativo = já passou), contando dias de
+// calendário, não 24h: "amanhã" é 1 mesmo às 23h.
+export function diasAte(iso, now = new Date()) {
+  if (!DATA_ISO.test(iso || '')) return null
+  const hoje = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((dataLocal(iso) - hoje) / 86400000)
 }
 
 // O que a revisão não deve cobrar como "projeto sem próxima ação": rotinas

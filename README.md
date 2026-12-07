@@ -46,6 +46,17 @@ no painel ao lado.
 - **Aguardando & Algum dia**: o que depende de outra pessoa (com quem e desde
   quando, destacado depois de uma semana de espera) e o que não é para agora,
   com um botão para reativar quando deixar de fazer sentido esperar.
+- **Projetos, uma tela do app**: Agenda e Projetos são os dois lugares do
+  trilho (`Alt+P` vai e volta). O Início dos projetos responde por onde
+  continuar (os abertos por último, com o bilhete de onde você parou), o que
+  vence nos próximos 14 dias (tarefas, prazos e marcos) e o que precisa de
+  você (uma linha por projeto, com todos os motivos). A página do projeto
+  abre no **Onde parei** — um bilhete curto para a próxima vez —, com a
+  próxima ação, a captura e a fila do que fazer; ao lado, aonde se quer
+  chegar, os marcos, os compromissos, as anotações e os arquivos. O endereço
+  acompanha (`?tela=projetos&projeto=caso-silva`), então o voltar do
+  navegador e um link direto funcionam. Na aba Próximas, o próximo passo de
+  cada projeto em andamento aparece numa linha que leva até ele.
 - **Arquivos do projeto no Drive**: arraste arquivos do computador para a
   seção Arquivos do projeto (ou toque em *Enviar arquivos*, que no iPhone abre
   Fotos e Arquivos), ou crie ali mesmo um Documento, Planilha ou Apresentação
@@ -270,7 +281,7 @@ do celular e no de desktop.
 | `importar_fonte` | Um material (PDF, artigo, link, reunião) vira a nota da fonte e uma nota por ideia, ligadas e com a fonte registrada |
 | `guardar_resposta` | Uma resposta dada a partir das notas vira nota, ligada às notas de origem (só quando você pede) |
 | `saude_das_notas` | Links quebrados, notas soltas, títulos repetidos e notas vazias |
-| `criar_projeto` / `atualizar_projeto` | A ficha do projeto |
+| `criar_projeto` / `atualizar_projeto` | A ficha do projeto, inclusive o "onde parei" |
 
 Não há ferramenta de excluir. Os vãos livres usam o expediente padrão do app
 (seg. a qui. 8h–12h e 13h–17h30, sex. 7h30–13h30): o horário ajustado na tela
@@ -334,10 +345,11 @@ tela Agora decidir o que cabe no tempo livre) com `min:`. Continua uma linha
 legível no app do Google Tasks — é o motivo de não ser JSON. As notas antigas,
 que só tinham `[urgente]`, seguem sendo lidas normalmente.
 
-**Projeto não é um cadastro à parte** — é só a mesma etiqueta `#projeto`
-repetida em mais de uma tarefa. O app não guarda "projetos" em lugar nenhum;
-ele só conta quantas tarefas cada etiqueta tem em Próximas ações, e avisa
-quando esse número cai a zero.
+**A etiqueta é a ligação com o projeto** — o id do projeto é a própria
+etiqueta `#projeto`, então tudo que já estava marcado cai sozinho nele, sem
+migrar nada no Google Tasks. O que o Tasks não tem onde guardar (situação,
+resultado esperado, prazo, marcos, arquivos, o "onde parei") fica na ficha,
+em `projetos.json` no Drive; toda etiqueta usada ganha uma.
 
 ## Próximos passos sugeridos
 

@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-// O trilho: as ferramentas que se usam de vez em quando (criar, buscar,
-// anotar, abrir um projeto). No computador é a barra de navegação do MD3,
-// colada na borda esquerda com ícone e nome; no celular vira a barra
-// flutuante de ícones no rodapé (ver CSS).
+// O trilho: os dois lugares do app (Agenda e Projetos, os *destinos*, que
+// trocam a tela principal e ficam marcados enquanto se está neles) e as
+// ferramentas que se usam de vez em quando (criar, buscar, anotar). No
+// computador é a barra de navegação do MD3, colada na borda esquerda com
+// ícone e nome; no celular vira a barra flutuante de ícones no rodapé (ver
+// CSS). Com uma ferramenta aberta, só ela fica marcada: duas marcas juntas
+// não diriam onde se está.
 //
 // Dois tipos de painel: o das ferramentas rápidas (Criar, Buscar) abre como
-// um cartão ao lado da barra; o largo (Anotações, Projetos) é uma tela
+// um cartão ao lado da barra; o largo (Anotações, Guarda-roupa) é uma tela
 // sobreposta, com fundo escurecido — conteúdo longo pede a tela, não um
 // balão por cima da agenda.
 //
@@ -45,8 +48,16 @@ export default function Rail({ tools, openId, onOpenChange }) {
     setOpenId(null)
   }
 
-  function handleClick(id) {
-    setOpenId(openId === id ? null : id)
+  function handleClick(tool) {
+    // Destino (Agenda, Projetos) troca a tela principal; a janela que
+    // estivesse aberta por cima fecha junto, senão a tela nova nasceria
+    // escondida atrás dela.
+    if (tool.destino) {
+      if (openId) close()
+      tool.onSelect()
+      return
+    }
+    setOpenId(openId === tool.id ? null : tool.id)
   }
 
   return (
@@ -58,9 +69,10 @@ export default function Rail({ tools, openId, onOpenChange }) {
           <button
             key={tool.id}
             type="button"
-            className={`rail-btn${openId === tool.id ? ' is-open' : ''}${tool.highlight ? ' is-live' : ''}${tool.primary ? ' is-primary' : ''}`}
-            onClick={() => handleClick(tool.id)}
-            aria-expanded={openId === tool.id}
+            className={`rail-btn${openId === tool.id ? ' is-open' : ''}${tool.atual && !open ? ' is-atual' : ''}${tool.highlight ? ' is-live' : ''}${tool.primary ? ' is-primary' : ''}`}
+            onClick={() => handleClick(tool)}
+            aria-expanded={tool.destino ? undefined : openId === tool.id}
+            aria-current={tool.destino && tool.atual ? 'page' : undefined}
             aria-label={tool.label}
             title={tool.tecla ? `${tool.label} (Alt+${tool.tecla.toUpperCase()})` : tool.label}
           >

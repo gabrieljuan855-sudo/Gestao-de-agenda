@@ -56,7 +56,8 @@ import { lookDoDia, dataLocalDe } from './lib/guardaRoupa.js'
 import GuardaRoupa from './components/GuardaRoupa.jsx'
 import RoupaDoDia from './components/RoupaDoDia.jsx'
 import { roupaDoDiaVisivel, msAteOLimite, lerDispensada, gravarDispensada } from './lib/roupaDoDiaNaTela.js'
-import { listarProjetos, projetosForaDaCobranca } from './lib/projetos.js'
+import { listarProjetos, projetosForaDaCobranca, proximosPassos } from './lib/projetos.js'
+import { gravarRecente } from './lib/projetosRecentes.js'
 import Trabalho from './components/Trabalho.jsx'
 import HorarioTrabalho from './components/HorarioTrabalho.jsx'
 import { loadWorkSchedule } from './lib/schedule.js'
@@ -119,6 +120,23 @@ function motivoDoLogin() {
   if (!codigo) return null
   window.history.replaceState({}, '', window.location.pathname)
   return { codigo, texto: MOTIVO_LOGIN[codigo] || codigo }
+}
+
+// Onde a pessoa está no app mora no endereço (?tela=projetos&projeto=id):
+// o voltar do navegador volta de verdade, e um link abre direto no projeto.
+// Projetos era uma janela por cima da agenda — fechava no clique fora e não
+// tinha endereço —, e por isso nunca chegou a ser um lugar.
+function lerLugarDaUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const tela = params.get('tela') === 'projetos' ? 'projetos' : 'agenda'
+  return { tela, projeto: tela === 'projetos' ? params.get('projeto') || null : null }
+}
+
+function urlDoLugar({ tela, projeto }) {
+  if (tela !== 'projetos') return window.location.pathname
+  const params = new URLSearchParams({ tela })
+  if (projeto) params.set('projeto', projeto)
+  return `${window.location.pathname}?${params}`
 }
 
 // "Bom dia" em vez do nome do app no topo: quem abre isso é uma pessoa só, e
@@ -472,9 +490,31 @@ export default function App() {
   const [abaTrabalho, setAbaTrabalho] = useState('proximas')
   const [editandoHorario, setEditandoHorario] = useState(false)
 
+  // A tela principal: a Agenda (a casa do app) ou Projetos. As ferramentas do
+  // trilho (Criar, Buscar, Anotações...) abrem por cima de qualquer uma.
+  const [lugar, setLugar] = useState(lerLugarDaUrl)
+  // O projeto que estava aberto quando a pessoa foi olhar a agenda: voltar a
+  // Projetos devolve a ele, como a aba de um navegador que não perde a página.
+  const ultimoProjetoRef = useRef(lugar.projeto)
+
   useEffect(() => {
-    if (railAberto !== 'projetos') setProjetoParaAbrir(null)
-  }, [railAberto])
+    const aoVoltar = () => {
+      const l = lerLugarDaUrl()
+      if (l.tela === 'projetos') ultimoProjetoRef.current = l.projeto
+      setLugar(l)
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => window.removeEventListener('popstate', aoVoltar)
+  }, [])
+
+  function irPara(tela, projeto = null) {
+    const novo = { tela, projeto: tela === 'projetos' ? projeto : null }
+    if (novo.projeto) gravarRecente(novo.projeto)
+    if (lugar.tela === novo.tela && lugar.projeto === novo.projeto) return
+    if (novo.tela === 'projetos') ultimoProjetoRef.current = novo.projeto
+    window.history.pushState(novo, '', urlDoLugar(novo))
+    setLugar(novo)
+  }
 
   // Fechada a captura, a letra que a abriu não volta quando ela reabrir pelo
   // botão.
@@ -482,26 +522,15 @@ export default function App() {
     if (railAberto !== 'add') setDigitadoParaCapturar(null)
   }, [railAberto])
 
+  function verAgenda(vista) {
+    setView(vista)
+    irPara('agenda')
+  }
+
   function abrirOuFechar(id) {
     setRailAberto((atual) => (atual === id ? null : id))
   }
 
-  // Anotação aberta de dentro de um projeto: fechar a anotação volta para o
-  // projeto, em vez de fechar tudo. Os dois são painéis do mesmo trilho (só
-  // um aberto por vez), então abrir a anotação tirava o projeto da tela — e o
-  // X da anotação deixava a pessoa sem caminho de volta.
-  const [voltarAoProjeto, setVoltarAoProjeto] = useState(null)
-
-  function mudarPainel(proximo) {
-    if (railAberto === 'notes' && proximo === null && voltarAoProjeto) {
-      setProjetoParaAbrir(voltarAoProjeto)
-      setVoltarAoProjeto(null)
-      setRailAberto('projetos')
-      return
-    }
-    if (proximo !== 'notes') setVoltarAoProjeto(null)
-    setRailAberto(proximo)
-  }
 
   useAtalhos({
     criar: () => abrirOuFechar('add'),
@@ -516,17 +545,18 @@ export default function App() {
     // seleciona em vez de alternar.
     entrada: () => setAbaTrabalho('entrada'),
     proximas: () => setAbaTrabalho('proximas'),
-    // Projetos saiu das abas do Trabalho e virou painel do trilho: a tecla
-    // passa a abrir e fechar, como Anotações.
-    projetos: () => abrirOuFechar('projetos'),
+    // Projetos é uma tela, como a Agenda: a tecla vai e volta entre as duas.
+    projetos: () => (lugar.tela === 'projetos' ? irPara('agenda') : irPara('projetos', ultimoProjetoRef.current)),
     aguardando: () => setAbaTrabalho('aguardando'),
     revisao: () => setAbaTrabalho('revisao'),
     notas: () => abrirOuFechar('notes'),
     buscar: () => abrirOuFechar('search'),
-    'vista-dia': () => setView('day'),
-    'vista-semana': () => setView('week'),
-    'vista-mes': () => setView('month'),
-    'vista-lista': () => setView('list'),
+    // Pedir uma vista da agenda é pedir a agenda: de dentro de Projetos, a
+    // tecla leva até ela.
+    'vista-dia': () => verAgenda('day'),
+    'vista-semana': () => verAgenda('week'),
+    'vista-mes': () => verAgenda('month'),
+    'vista-lista': () => verAgenda('list'),
     hoje: () => setReference(new Date()),
     anterior: () => setReference((r) => shiftReference(view, r, -1)),
     proximo: () => setReference((r) => shiftReference(view, r, 1)),
@@ -665,9 +695,6 @@ export default function App() {
   const [etapaRevisao, setEtapaRevisao] = useState('entrada')
   const [decisoesRevisao, setDecisoesRevisao] = useState([])
   const [ultimaRevisao, setUltimaRevisao] = useState(() => lerUltimaRevisao())
-  // Projeto a abrir direto quando a tela de Projetos for aberta por outro
-  // caminho (a etapa Projetos da revisão).
-  const [projetoParaAbrir, setProjetoParaAbrir] = useState(null)
 
   // Uma sugestão da revisão é só um atalho para o que o app já faz na mão —
   // remarcar é editar o prazo, "algum dia" é mover de lista, cobrar é criar
@@ -1027,12 +1054,13 @@ export default function App() {
     setRevisaoAberta(true)
   }
 
-  // Da etapa Projetos da revisão para a página do projeto: a revisão fecha
-  // (a etapa e as decisões ficam guardadas) e a tela de Projetos abre nele.
+  // De qualquer lugar (a revisão, uma anotação, a aba Próximas) para a página
+  // do projeto: o que estiver por cima fecha — a revisão guarda a etapa e as
+  // decisões — e a tela de Projetos abre nele.
   function abrirProjeto(id) {
     setRevisaoAberta(false)
-    setProjetoParaAbrir(id)
-    setRailAberto('projetos')
+    setRailAberto(null)
+    irPara('projetos', id)
   }
 
   async function mudarSituacaoDoProjeto(id, situacao) {
@@ -1062,15 +1090,11 @@ export default function App() {
     setRailAberto('notes')
   }
 
+  // A anotação abre por cima da tela de Projetos; fechá-la devolve a pessoa
+  // ao projeto, que nunca saiu de baixo dela.
   function novaNotaNoProjeto(projeto) {
     notesState.createNote({ projeto })
-    setVoltarAoProjeto(projeto)
     setRailAberto('notes')
-  }
-
-  function abrirNotaDoProjeto(id) {
-    setVoltarAoProjeto(notesState.notes.find((n) => n.id === id)?.projeto || null)
-    abrirNota(id)
   }
 
   const tools = [
@@ -1127,6 +1151,41 @@ export default function App() {
         />
       ),
     },
+    // Agenda e Projetos são destinos, não ferramentas: trocam a tela
+    // principal em vez de abrir uma janela por cima, e o trilho marca onde a
+    // pessoa está. Projetos vivia como janela e ficava esquecido — fechava
+    // no primeiro clique fora e nunca era o lugar onde se estava.
+    {
+      id: 'agenda',
+      label: 'Agenda',
+      destino: true,
+      atual: lugar.tela === 'agenda',
+      onSelect: () => irPara('agenda'),
+      icon: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3.5" y="5" width="17" height="15" rx="2" />
+          <line x1="3.5" y1="10" x2="20.5" y2="10" />
+          <line x1="8" y1="3" x2="8" y2="7" />
+          <line x1="16" y1="3" x2="16" y2="7" />
+        </svg>
+      ),
+    },
+    {
+      id: 'projetos',
+      label: 'Projetos',
+      destino: true,
+      atual: lugar.tela === 'projetos',
+      // Já em Projetos, o botão volta ao Início dos projetos (como tocar de
+      // novo na aba de um app); vindo da agenda, devolve ao projeto que
+      // estava aberto.
+      onSelect: () => (lugar.tela === 'projetos' ? irPara('projetos', null) : irPara('projetos', ultimoProjetoRef.current)),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+        </svg>
+      ),
+      tecla: 'p',
+    },
     {
       id: 'notes',
       label: 'Anotações',
@@ -1154,40 +1213,6 @@ export default function App() {
       ),
     },
     {
-      id: 'projetos',
-      label: 'Projetos',
-      // A página de um projeto junta tarefas, anotações e compromissos:
-      // precisa da largura de um side sheet, igual às Anotações.
-      wide: true,
-      icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-        </svg>
-      ),
-      tecla: 'p',
-      render: () => (
-        <ProjetosPainel
-          abertoInicial={projetoParaAbrir}
-          lista={listaDeProjetos}
-          projetosState={projetosState}
-          tasks={tasks}
-          notes={notesState.notes}
-          ids={{ idProximas, idAguardando, idAlgumDia, idEntrada: entradaId }}
-          onEditarTarefa={setEditingTask}
-          onConcluirTarefa={handleCompleteTask}
-          onAbrirNota={abrirNotaDoProjeto}
-          onNovaNota={novaNotaNoProjeto}
-          onCreateEvent={handleCreateEvent}
-          onCreateTask={handleCreateTask}
-          buscarEventos={listAllEvents}
-          buscarConcluidas={listCompletedTasks}
-          onEditarEvento={setEditingEvent}
-          onAtualizarTarefa={atualizarTarefa}
-          onSalvarAnotacao={(projeto, { title, body }) => notesState.createNote({ title, body, projeto })}
-        />
-      ),
-    },
-    {
       id: 'guarda-roupa',
       label: 'Guarda-roupa',
       // Uma grade de fotos pede a tela, como as Anotações e os Projetos.
@@ -1201,6 +1226,30 @@ export default function App() {
       render: () => <GuardaRoupa guardaRoupa={guardaRoupa} />,
     },
   ]
+
+  const emProjetos = lugar.tela === 'projetos'
+  const telaDeProjetos = (
+    <ProjetosPainel
+      abertoId={lugar.projeto}
+      onAbrir={(id) => irPara('projetos', id)}
+      lista={listaDeProjetos}
+      projetosState={projetosState}
+      tasks={tasks}
+      notes={notesState.notes}
+      ids={{ idProximas, idAguardando, idAlgumDia, idEntrada: entradaId }}
+      onEditarTarefa={setEditingTask}
+      onConcluirTarefa={handleCompleteTask}
+      onAbrirNota={abrirNota}
+      onNovaNota={novaNotaNoProjeto}
+      onCreateEvent={handleCreateEvent}
+      onCreateTask={handleCreateTask}
+      buscarEventos={listAllEvents}
+      buscarConcluidas={listCompletedTasks}
+      onEditarEvento={setEditingEvent}
+      onAtualizarTarefa={atualizarTarefa}
+      onSalvarAnotacao={(projeto, { title, body }) => notesState.createNote({ title, body, projeto })}
+    />
+  )
 
   // A Entrada é a mesma na aba do painel e na primeira etapa da revisão.
   const elementoEntrada = (
@@ -1274,6 +1323,8 @@ export default function App() {
           onAgendar={handleAgendarBloco}
           showCompleted={showCompleted}
           onToggleShowCompleted={setShowCompleted}
+          projetos={proximosPassos(listaDeProjetos)}
+          onAbrirProjeto={abrirProjeto}
         />
       ),
     },
@@ -1325,6 +1376,7 @@ export default function App() {
           </div>
         </div>
 
+        {!emProjetos && (
         <PeriodBar
           view={view}
           onChangeView={setView}
@@ -1333,11 +1385,12 @@ export default function App() {
           onNext={() => setReference((r) => shiftReference(view, r, 1))}
           onToday={() => setReference(new Date())}
         />
+        )}
 
         {/* O filtro de agenda mora na barra de cima, junto da troca de vista:
             numa linha própria entre a barra e a agenda ele comia uns 40px da
             altura, e no computador isso fazia a semana não caber na tela. */}
-        {agendasVisiveis.length > 1 && (
+        {!emProjetos && agendasVisiveis.length > 1 && (
           <div className="filtro-agendas">
             <SeletorDeAgenda
               agendas={agendasVisiveis}
@@ -1361,7 +1414,16 @@ export default function App() {
         </div>
       </div>
 
-      <div className={`workspace workspace--${view}`}>
+      <div className={`workspace workspace--${emProjetos ? 'projetos' : view}`}>
+        {/* Em Projetos a tela inteira é do projeto: o painel de Trabalho sai
+            de cena, porque a página do projeto já traz as tarefas dele e
+            precisa da largura. */}
+        {emProjetos ? (
+          <div className="workspace-main">
+            <ErrorBoundary key="projetos">{telaDeProjetos}</ErrorBoundary>
+          </div>
+        ) : (
+        <>
         <div className="workspace-main">
           {/* `key={view}` reseta o limite de erro ao trocar de aba: um erro na
               Semana não deve continuar bloqueando depois de voltar para o Dia. */}
@@ -1434,8 +1496,10 @@ export default function App() {
           </ErrorBoundary>
         </div>
         <Trabalho abas={abasDoTrabalho} abaAtiva={abaTrabalho} onAbaChange={setAbaTrabalho} />
+        </>
+        )}
 
-        <Rail tools={tools} openId={railAberto} onOpenChange={mudarPainel} />
+        <Rail tools={tools} openId={railAberto} onOpenChange={setRailAberto} />
       </div>
 
       <FocusOverlay focus={focus} onCompleteTask={handleCompleteTask} />
@@ -1461,7 +1525,13 @@ export default function App() {
       )}
 
       {projetosParados.length > 0 && (
-        <Banner tone="warning">
+        <Banner
+          tone="warning"
+          // Leva aonde se resolve: o projeto, quando é um só; o Início dos
+          // projetos, quando são vários. Já estando lá, o botão sobra.
+          actionLabel={emProjetos && lugar.projeto === (projetosParados.length === 1 ? projetosParados[0] : null) ? undefined : 'Abrir'}
+          onAction={() => irPara('projetos', projetosParados.length === 1 ? projetosParados[0] : null)}
+        >
           {projetosParados.length === 1
             ? `O projeto #${projetosParados[0]} não tem nenhuma próxima ação — parou de andar sem avisar.`
             : `${projetosParados.length} projetos sem próxima ação nenhuma (${projetosParados.map((p) => `#${p}`).join(', ')}) — pararam de andar sem avisar.`}

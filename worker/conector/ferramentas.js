@@ -36,6 +36,7 @@ import {
   arquivoDoDrive,
   tipoDoArquivo,
   tamanhoLegivel,
+  registrarOndeParei,
 } from '../../src/lib/projetos.js'
 import { aplicarModelo, MODELOS } from '../../src/lib/modelosDeProjeto.js'
 import { separarAnexos, juntarAnexos, anexoDoLink } from '../../src/lib/anexosNoTexto.js'
@@ -377,6 +378,8 @@ export async function verProjeto(api, agora, { projeto }) {
     `# ${p.nome} [projeto: ${p.id}]`,
     `${p.tipo === 'rotina' ? 'Rotina (não termina)' : 'Projeto (tem um resultado e termina)'} · situação: ${SITUACOES.find((s) => s.id === p.situacao)?.label || p.situacao}${p.prazo ? ` · prazo ${dataComDia(p.prazo)}` : ''}`,
     `Resultado esperado: ${p.resultado?.trim() || '(ainda não definido)'}`,
+    // O bilhete que a pessoa deixou para a próxima vez: é por onde se retoma.
+    p.ondeParei ? `Onde parei${p.ondeParei.em ? ` (${dataComDia(dataNoFuso(new Date(p.ondeParei.em)), { ano: false })})` : ''}: ${p.ondeParei.texto}` : null,
     p.implicito ? 'Ainda sem ficha: existe só como etiqueta em tarefas/anotações (atualizar_projeto cria a ficha).' : null,
     p.semProximaAcao ? 'ATENÇÃO: projeto ativo sem nenhuma próxima ação.' : null,
     p.concluidoComPendencias
@@ -418,7 +421,7 @@ async function alterarProjetos(api, alterar) {
 }
 
 function fichaEmTexto(f) {
-  return `${f.nome} [projeto: ${f.id}] · ${f.tipo} · ${f.situacao}${f.prazo ? ` · prazo ${dataComDia(f.prazo)}` : ''}${f.resultado ? ` · resultado: ${f.resultado}` : ''}`
+  return `${f.nome} [projeto: ${f.id}] · ${f.tipo} · ${f.situacao}${f.prazo ? ` · prazo ${dataComDia(f.prazo)}` : ''}${f.resultado ? ` · resultado: ${f.resultado}` : ''}${f.ondeParei ? ` · onde parei: ${f.ondeParei.texto}` : ''}`
 }
 
 export async function criarProjeto(api, agora, { nome, resultado, tipo, prazo, situacao }) {
@@ -436,7 +439,7 @@ export async function criarProjeto(api, agora, { nome, resultado, tipo, prazo, s
   })
 }
 
-export async function atualizarProjeto(api, agora, { projeto, nome, resultado, tipo, prazo, situacao }) {
+export async function atualizarProjeto(api, agora, { projeto, nome, resultado, tipo, prazo, situacao, onde_parei: ondeParei }) {
   return alterarProjetos(api, (atuais) => {
     const atual = acharFicha(atuais, projeto)
     const id = atual?.id || etiqueta(projeto)
@@ -452,6 +455,8 @@ export async function atualizarProjeto(api, agora, { projeto, nome, resultado, t
         ...(tipo !== undefined ? { tipo } : {}),
         ...(prazo !== undefined ? { prazo } : {}),
         ...(situacao !== undefined ? { situacao } : {}),
+        // Texto vazio apaga o bilhete, como apagar o campo na tela.
+        ...(ondeParei !== undefined ? { ondeParei: registrarOndeParei(ondeParei, agora) } : {}),
         updatedAt: carimboDepois(agora, atual?.updatedAt),
       },
       agora
