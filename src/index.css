@@ -1694,6 +1694,10 @@ textarea.nota-corpo:focus-visible { outline: none; }
   .workspace--month { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Em Projetos a página do projeto ocupa a largura toda: o painel de
+   Trabalho não aparece ali (ver App.jsx). */
+.workspace--projetos { grid-template-columns: minmax(0, 1fr); }
+
 /* ---------- tarefas que vencem no dia, na visão de Dia ---------- */
 
 .day-tarefas {
@@ -1997,7 +2001,8 @@ textarea.nota-corpo:focus-visible { outline: none; }
     opacity 0.15s ease;
 }
 
-.rail-btn.is-open { border-color: var(--text-primary); }
+.rail-btn.is-open,
+.rail-btn.is-atual { border-color: var(--text-primary); }
 
 /* Pomodoro rodando: o botão fica marcado para o ciclo não sumir de vista. */
 .rail-btn.is-live {
@@ -2522,6 +2527,7 @@ textarea.nota-corpo:focus-visible { outline: none; }
   }
 
   .rail-btn.is-open .rail-btn-icon,
+  .rail-btn.is-atual .rail-btn-icon,
   .rail-btn.is-live .rail-btn-icon {
     background: var(--accent-bg);
     color: var(--accent);
@@ -2818,7 +2824,9 @@ textarea.nota-corpo:focus-visible { outline: none; }
   .app-topo .app-head-title { flex: 0 0 auto; }
   /* A margem negativa tira o respiro do botão fantasma: o ícone, não o botão,
      é que deve alinhar com a borda direita do conteúdo. */
-  .app-topo-acoes { display: flex; gap: 4px; flex-shrink: 0; margin-right: -12px; }
+  /* margin-left: auto segura as configurações na ponta direita também em
+     Projetos, onde não há a barra de período esticando no meio. */
+  .app-topo-acoes { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; margin-right: -12px; }
   .app-topo-acoes button {
     border: none;
     background: transparent;
@@ -2921,8 +2929,10 @@ textarea.nota-corpo:focus-visible { outline: none; }
   .rail-btn:focus-visible { outline: none; }
   .rail-btn:focus-visible .rail-btn-icon { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-  .rail-btn.is-open { border: none; color: var(--on-surface); }
+  .rail-btn.is-open,
+  .rail-btn.is-atual { border: none; color: var(--on-surface); }
   .rail-btn.is-open .rail-btn-icon,
+  .rail-btn.is-atual .rail-btn-icon,
   .rail-btn.is-live .rail-btn-icon {
     background: var(--primary-container);
     color: var(--on-primary-container);
@@ -2939,7 +2949,8 @@ textarea.nota-corpo:focus-visible { outline: none; }
     font-weight: 500;
     transition: none;
   }
-  .rail-btn.is-open .rail-btn-label { font-weight: 700; }
+  .rail-btn.is-open .rail-btn-label,
+  .rail-btn.is-atual .rail-btn-label { font-weight: 700; }
 
   /* Criar é o FAB da barra: quadrado arredondado de 56dp, cor de destaque,
      separado dos destinos logo abaixo. */

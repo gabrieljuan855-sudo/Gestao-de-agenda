@@ -964,9 +964,10 @@ function PainelGeral({ lista, tasks, onAbrir, onEditarTarefa }) {
 // largura (computador), as duas ficam lado a lado, como uma caixa de e-mail:
 // trocar de projeto é um clique, sem voltar. Sem largura (celular), uma de
 // cada vez — quem decide é o CSS, pela largura da própria tela.
-export default function ProjetosPainel({ lista, projetosState, tasks, notes, ids, abertoInicial = null, ...acoes }) {
-  // `abertoInicial`: a revisão (etapa Projetos) abre esta tela já no projeto.
-  const [abertoId, setAbertoId] = useState(abertoInicial)
+export default function ProjetosPainel({ lista, projetosState, tasks, notes, ids, abertoId, onAbrir, ...acoes }) {
+  // Qual projeto está aberto vem de fora (App.jsx): mora no endereço da
+  // página, para o voltar do navegador e os atalhos chegarem até ele.
+  const setAbertoId = onAbrir
   const aberto = lista.find((p) => p.id === abertoId)
 
   const [avisoDoModelo, setAvisoDoModelo] = useState(null)
