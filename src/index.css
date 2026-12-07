@@ -4229,3 +4229,24 @@ button.projeto-arquivo {
   .inicio-motivos { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; text-align: left; }
   .continuar-cartao { min-height: 0; }
 }
+
+/* ---------- Próximo passo dos projetos (aba Próximas) ----------
+   Uma linha por projeto em andamento, mais leve que o cartão de tarefa: é
+   um caminho até o projeto, não a tarefa em si. */
+.passos-projetos { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.passos-projetos .projetos-secao { margin-bottom: 2px; }
+.passo-projeto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-sm);
+  background: transparent;
+  color: var(--on-surface);
+  text-align: left;
+}
+.passo-projeto-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.passo-projeto-acao { font-size: var(--body-md); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passo-projeto-nome { font-size: var(--label-sm); color: var(--on-surface-variant); }

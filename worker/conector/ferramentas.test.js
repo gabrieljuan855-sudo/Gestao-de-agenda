@@ -193,6 +193,16 @@ describe('projetos', () => {
     expect(g.lerArquivo('projetos.json').projetos[0]).toMatchObject({ id: 'caso-maria', situacao: 'pausado' })
   })
 
+  it('atualizar_projeto grava o "onde parei" e ver_projeto mostra; vazio apaga', async () => {
+    g.gravarArquivo('projetos.json', { projetos: [{ id: 'caso-silva', nome: 'Caso Silva', situacao: 'ativo', updatedAt: '2026-10-01T00:00:00.000Z' }] })
+    const r = await f.atualizarProjeto(api, agora, { projeto: 'caso-silva', onde_parei: 'Falta ligar para a escola.' })
+    expect(r).toContain('onde parei: Falta ligar para a escola.')
+    expect(g.lerArquivo('projetos.json').projetos[0].ondeParei).toEqual({ texto: 'Falta ligar para a escola.', em: agora.toISOString() })
+    expect(await f.verProjeto(api, agora, { projeto: 'caso-silva' })).toMatch(/Onde parei \(.+\): Falta ligar para a escola\./)
+    await f.atualizarProjeto(api, agora, { projeto: 'caso-silva', onde_parei: '' })
+    expect(g.lerArquivo('projetos.json').projetos[0].ondeParei).toBeUndefined()
+  })
+
   it('ver_projeto junta ficha, tarefas, notas e compromissos, e cobra projeto sem próxima ação', async () => {
     g.gravarArquivo('projetos.json', { projetos: [{ id: 'caso-silva', nome: 'Caso Silva', resultado: 'Família acolhida', situacao: 'ativo' }] })
     g.gravarArquivo('anotacoes.json', { notes: [{ id: 'n1', title: 'Visita', body: 'Relato da visita', projeto: 'caso-silva', createdAt: agora.toISOString(), updatedAt: agora.toISOString() }], deleted: [] })

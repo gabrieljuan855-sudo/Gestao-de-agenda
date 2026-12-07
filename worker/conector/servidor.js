@@ -205,6 +205,12 @@ export const ESQUEMAS = {
     tipo: z.enum(['projeto', 'rotina']).optional(),
     prazo: DATA.nullable().optional(),
     situacao: z.enum(['ativo', 'pausado', 'concluido']).optional(),
+    onde_parei: z
+      .string()
+      .trim()
+      .max(600)
+      .optional()
+      .describe('Bilhete curto de onde a pessoa parou no projeto e qual é o passo seguinte, para quando ela voltar. Vazio apaga.'),
   }),
   listar_guarda_roupa: z.object({
     status: z.enum(['pendente', 'classificada', 'todas']).default('todas').describe('"pendente" traz só as que ainda precisam ser classificadas.'),
@@ -387,7 +393,7 @@ const FERRAMENTAS = [
     nome: 'atualizar_projeto',
     titulo: 'Atualizar projeto',
     descricao:
-      'Muda a ficha de um projeto: nome, resultado esperado, tipo, prazo ou situação (ativo, pausado, concluido). Se o projeto só existia como etiqueta, cria a ficha.',
+      'Muda a ficha de um projeto: nome, resultado esperado, tipo, prazo, situação (ativo, pausado, concluido) ou o "onde parei" (o bilhete que a pessoa lê ao voltar ao projeto; escreva ao fim de uma sessão de trabalho nele, se ela pedir). Se o projeto só existia como etiqueta, cria a ficha.',
     leitura: false,
     executar: f.atualizarProjeto,
   },

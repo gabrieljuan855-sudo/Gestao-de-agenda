@@ -1319,6 +1319,8 @@ export default function App() {
           onAgendar={handleAgendarBloco}
           showCompleted={showCompleted}
           onToggleShowCompleted={setShowCompleted}
+          projetos={proximosPassos(listaDeProjetos)}
+          onAbrirProjeto={abrirProjeto}
         />
       ),
     },

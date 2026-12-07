@@ -70,6 +70,8 @@ export default function Backlog({
   onAgendar,
   showCompleted,
   onToggleShowCompleted,
+  projetos = [],
+  onAbrirProjeto,
 }) {
   // Só os contextos que aparecem aqui — filtrar por um contexto que não tem
   // tarefa nenhuma na lista seria um filtro que não filtra nada.
@@ -99,6 +101,12 @@ export default function Backlog({
     minutosDisponiveis: filtrandoPorTempo ? minutosLivres : null,
   })
   const completed = tasks.filter((t) => t.status === 'completed')
+  // O próximo passo de cada projeto em andamento (ver proximosPassos): as
+  // tarefas de projeto moram no projeto, mas sem sinal nenhum delas aqui o
+  // projeto inteiro saía do dia a dia — e era assim que ficava esquecido.
+  // Segue o filtro de contexto; o de tempo livre não, porque o passo de um
+  // projeto raramente diz quanto dura.
+  const passos = filtrandoPorTempo ? [] : projetos.filter((p) => !filtro || p.proximaAcao?.contexto === filtro)
 
   function renderTask(task, { done = false } = {}) {
     const age = daysSince(task.updated)
@@ -233,6 +241,24 @@ export default function Backlog({
           </div>
         )}
         {sorted.map((task) => renderTask(task))}
+        {passos.length > 0 && onAbrirProjeto && (
+          <section className="passos-projetos" aria-label="Próximo passo dos projetos">
+            <h3 className="projetos-secao">Próximo passo dos projetos</h3>
+            {passos.map((p) => (
+              <button key={p.id} type="button" className="passo-projeto" onClick={() => onAbrirProjeto(p.id)}>
+                <span className="passo-projeto-texto">
+                  <span className="passo-projeto-acao">{p.proximaAcao.title}</span>
+                  <span className="passo-projeto-nome">{p.nome}</span>
+                </span>
+                {p.atrasadas > 0 && (
+                  <span className="projeto-linha-atraso" title={`${p.atrasadas} ${p.atrasadas === 1 ? 'tarefa atrasada' : 'tarefas atrasadas'} no projeto`}>
+                    {p.atrasadas}
+                  </span>
+                )}
+              </button>
+            ))}
+          </section>
+        )}
         {showCompleted && completed.length > 0 && (
           <>
             <div className="muted" style={{ marginTop: 10, fontSize: 'var(--label-md)' }}>Concluídas</div>
