@@ -28,6 +28,13 @@ import {
   tipoDoArquivo,
   juntarArquivos,
   tamanhoLegivel,
+  normalizarOndeParei,
+  registrarOndeParei,
+  LIMITE_ONDE_PAREI,
+  precisaDeVoce,
+  continuarDeOndeParei,
+  proximosPassos,
+  diasAte,
 } from './projetos.js'
 
 const PROXIMAS = 'l-proximas'
@@ -412,5 +419,139 @@ describe('linhaDoTempoDoProjeto', () => {
 
   it('projeto só de etiqueta não tem "Projeto criado"', () => {
     expect(linhaDoTempoDoProjeto({ projeto: { id: 'x', nome: 'x', implicito: true, createdAt: '2026-10-01T10:00:00Z' } }, () => null)).toEqual([])
+  })
+})
+
+describe('onde parei', () => {
+  it('guarda o bilhete na ficha, com a data', () => {
+    const p = normalizarProjeto({ id: 'p', ondeParei: { texto: '  Liguei para a escola; falta o retorno.  ', em: '2026-12-02T10:00:00.000Z' } }, agora)
+    expect(p.ondeParei).toEqual({ texto: 'Liguei para a escola; falta o retorno.', em: '2026-12-02T10:00:00.000Z' })
+  })
+
+  it('corta o que passa do limite e descarta formato errado', () => {
+    expect(normalizarOndeParei({ texto: 'x'.repeat(LIMITE_ONDE_PAREI + 50) }).texto).toHaveLength(LIMITE_ONDE_PAREI)
+    expect(normalizarOndeParei({ texto: 'ok', em: 'ontem' })).toEqual({ texto: 'ok', em: null })
+    expect(normalizarOndeParei({ texto: '   ' })).toBeNull()
+    expect(normalizarOndeParei('texto solto')).toBeNull()
+    expect(normalizarOndeParei({ texto: 42 })).toBeNull()
+  })
+
+  it('fica fora da ficha quando não há bilhete, e texto vazio apaga', () => {
+    expect(normalizarProjeto({ id: 'p' }, agora).ondeParei).toBeUndefined()
+    expect(registrarOndeParei('', agora)).toBeNull()
+    expect(normalizarProjeto({ id: 'p', ondeParei: registrarOndeParei('', agora) }, agora).ondeParei).toBeUndefined()
+    expect(registrarOndeParei('Parei no relatório', agora)).toEqual({ texto: 'Parei no relatório', em: agora.toISOString() })
+  })
+})
+
+describe('precisaDeVoce', () => {
+  const agora = new Date(2026, 11, 7, 12)
+  const base = { situacao: 'ativo', tipo: 'projeto', resultado: 'Pronto', semProximaAcao: false, atrasadas: 0, diasSemAtividade: 1, proximaAcao: { title: 'Ligar' } }
+  const lista = [
+    { ...base, id: 'mestrado', nome: 'Mestrado', atrasadas: 3, resultado: '', diasSemAtividade: 17, proximaAcao: { title: 'x'.repeat(90) } },
+    { ...base, id: 'concurso', nome: 'Concurso', atrasadas: 7, diasSemAtividade: 31 },
+    { ...base, id: 'app', nome: 'App', resultado: '', diasSemAtividade: 32, proximaAcao: { title: 'y'.repeat(90) } },
+    { ...base, id: 'parado', nome: 'Parado', semProximaAcao: true, proximaAcao: null, diasSemAtividade: 40 },
+    { ...base, id: 'em-dia', nome: 'Em dia' },
+    { ...base, id: 'reuniao', nome: 'Reunião', tipo: 'rotina', resultado: '', diasSemAtividade: 60, proximaAcao: null },
+    { ...base, id: 'pausado', nome: 'Pausado', situacao: 'pausado', atrasadas: 2, resultado: '' },
+    { ...base, id: 'fim', nome: 'Fim', situacao: 'concluido', concluidoComPendencias: true, pendentes: 2 },
+    { ...base, id: 'solta', nome: 'solta', implicito: true, resultado: '' },
+    { ...base, id: 'marco', nome: 'Marco', marcos: [{ id: 'm1', titulo: 'Relatório', data: '2026-12-01', feito: false }] },
+  ]
+  const r = precisaDeVoce(lista, agora)
+  const ids = r.map((x) => x.projeto.id)
+
+  it('cada projeto aparece uma vez só, com todos os motivos juntos', () => {
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(r.find((x) => x.projeto.id === 'mestrado').motivos.map((m) => m.texto)).toEqual([
+      '3 atrasadas',
+      'próxima ação vaga',
+      'parado há 17 dias',
+      'sem resultado definido',
+    ])
+  })
+
+  it('ordena pelo motivo mais pesado, e entre atrasados pelo número de atrasadas', () => {
+    expect(ids).toEqual(['concurso', 'mestrado', 'marco', 'parado', 'fim', 'app', 'solta'])
+  })
+
+  it('o que está em dia, a rotina sem atraso e o pausado ficam de fora', () => {
+    expect(ids).not.toContain('em-dia')
+    expect(ids).not.toContain('reuniao')
+    expect(ids).not.toContain('pausado')
+  })
+
+  it('etiqueta sem ficha só é cobrada pela ficha, não por resultado', () => {
+    expect(r.find((x) => x.projeto.id === 'solta').motivos.map((m) => m.id)).toEqual(['semFicha'])
+  })
+
+  it('parado sem próxima ação não é cobrado também como esquecido', () => {
+    expect(r.find((x) => x.projeto.id === 'parado').motivos.map((m) => m.id)).toEqual(['semProximaAcao'])
+  })
+})
+
+describe('panorama com marcos', () => {
+  it('marco pendente com data nos próximos 14 dias entra nos prazos', () => {
+    const lista = [
+      {
+        id: 'p',
+        nome: 'P',
+        situacao: 'ativo',
+        tipo: 'projeto',
+        marcos: [
+          { id: 'a', titulo: 'Diagnóstico entregue', data: '2026-12-10', feito: false },
+          { id: 'b', titulo: 'Já feito', data: '2026-12-09', feito: true },
+          { id: 'c', titulo: 'Longe', data: '2027-03-01', feito: false },
+        ],
+      },
+    ]
+    const p = panoramaDosProjetos(lista, [], new Date(2026, 11, 7, 12))
+    expect(p.prazos.map((x) => [x.tipo, x.titulo])).toEqual([['marco', 'Diagnóstico entregue']])
+  })
+})
+
+describe('continuarDeOndeParei', () => {
+  const lista = [
+    { id: 'a', nome: 'A', situacao: 'ativo', ultimaAtividade: '2026-12-01T10:00:00Z' },
+    { id: 'b', nome: 'B', situacao: 'ativo', ultimaAtividade: '2026-12-06T10:00:00Z' },
+    { id: 'c', nome: 'C', situacao: 'ativo', ultimaAtividade: '2026-11-01T10:00:00Z', ondeParei: { texto: 'x', em: '2026-12-07T09:00:00Z' } },
+    { id: 'd', nome: 'D', situacao: 'concluido', ultimaAtividade: '2026-12-07T10:00:00Z' },
+  ]
+
+  it('primeiro os abertos por último neste aparelho, depois os que mais se mexeram', () => {
+    expect(continuarDeOndeParei(lista, ['a']).map((p) => p.id)).toEqual(['a', 'c', 'b'])
+  })
+
+  it('sem recentes, vale a atividade (o bilhete conta como atividade)', () => {
+    expect(continuarDeOndeParei(lista, []).map((p) => p.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('concluído e id que não existe mais ficam de fora', () => {
+    expect(continuarDeOndeParei(lista, ['d', 'sumiu'], 5).map((p) => p.id)).toEqual(['c', 'b', 'a'])
+  })
+})
+
+describe('proximosPassos', () => {
+  it('um por projeto em andamento com próxima ação, atrasados primeiro', () => {
+    const lista = [
+      { id: 'a', nome: 'A', situacao: 'ativo', tipo: 'projeto', proximaAcao: { title: 'x' }, atrasadas: 0 },
+      { id: 'b', nome: 'B', situacao: 'ativo', tipo: 'projeto', proximaAcao: { title: 'y' }, atrasadas: 2 },
+      { id: 'c', nome: 'C', situacao: 'ativo', tipo: 'rotina', proximaAcao: { title: 'z' } },
+      { id: 'd', nome: 'D', situacao: 'pausado', tipo: 'projeto', proximaAcao: { title: 'w' } },
+      { id: 'e', nome: 'E', situacao: 'ativo', tipo: 'projeto', proximaAcao: null },
+    ]
+    expect(proximosPassos(lista).map((p) => p.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('diasAte', () => {
+  it('conta dias de calendário', () => {
+    const agora = new Date(2026, 11, 7, 23, 30)
+    expect(diasAte('2026-12-08', agora)).toBe(1)
+    expect(diasAte('2026-12-07', agora)).toBe(0)
+    expect(diasAte('2026-12-01', agora)).toBe(-6)
+    expect(diasAte('2027-01-31', agora)).toBe(55)
+    expect(diasAte('amanhã', agora)).toBeNull()
   })
 })
