@@ -498,7 +498,11 @@ export default function App() {
   const ultimoProjetoRef = useRef(lugar.projeto)
 
   useEffect(() => {
-    const aoVoltar = () => setLugar(lerLugarDaUrl())
+    const aoVoltar = () => {
+      const l = lerLugarDaUrl()
+      if (l.tela === 'projetos') ultimoProjetoRef.current = l.projeto
+      setLugar(l)
+    }
     window.addEventListener('popstate', aoVoltar)
     return () => window.removeEventListener('popstate', aoVoltar)
   }, [])
