@@ -21,6 +21,7 @@ import {
   excluirEvento,
   carregarSerie,
   pastaDoProjeto,
+  updateEvent,
 } from './lib/googleApi.js'
 import {
   LISTA_ENTRADA,
@@ -96,6 +97,9 @@ import {
 } from './lib/calendarPrefs.js'
 import { lerConfigDeAvisos, gravarConfigDeAvisos } from './lib/lembretes.js'
 import useLembretes from './lib/useLembretes.js'
+import useConvitesNovos from './lib/useConvitesNovos.js'
+import { lerDispensados, dispensarConvite } from './lib/convitesNovos.js'
+import ConvitesNovos from './components/ConvitesNovos.jsx'
 
 // O Worker devolve o motivo de um login que falhou em /?erro_login=<codigo>
 // (ver worker/auth.js). Sem traduzir isso para a tela, o usuário só via a tela
@@ -571,6 +575,18 @@ export default function App() {
   })
   const declined = (event) => isDeclined(event, presence)
 
+  // O que outras pessoas marcaram nas suas agendas e ainda espera o "vou" ou
+  // "não vou" — ver convitesNovos.js.
+  const [convitesDispensados, setConvitesDispensados] = useState(lerDispensados)
+  const convites = useConvitesNovos({
+    signedIn,
+    agendas: agendasVisiveis,
+    prefs: calendarPrefs,
+    presence,
+    dispensados: convitesDispensados,
+    avisar: configDeAvisos.ativo,
+  })
+
   async function handleSetPresence(event, value) {
     // Marca na hora e grava depois: quem tocou no botão não precisa esperar a
     // rede para ver a própria escolha.
@@ -834,6 +850,20 @@ export default function App() {
   async function handleSaveEvent(patch, escopo) {
     await salvarEvento(editingEvent, patch, escopo)
     await reload()
+  }
+
+  // Levar um compromisso que já existe para dentro de um projeto (ou tirar,
+  // com null). Numa série vale só para esta ocorrência, como o "vou/não vou".
+  async function vincularEventoAoProjeto(event, projetoId) {
+    setAgendaError(null)
+    try {
+      await updateEvent(event, { projeto: projetoId || null })
+      await reload()
+    } catch (err) {
+      console.error('Não deu para vincular o compromisso ao projeto:', err)
+      setAgendaError('Não deu para vincular: esta agenda é só de leitura para você. Peça acesso de edição ou escreva a etiqueta do projeto (#projeto) no compromisso.')
+      throw err
+    }
   }
 
   async function handleDeleteEvent(escopo) {
@@ -1246,6 +1276,7 @@ export default function App() {
       buscarEventos={listAllEvents}
       buscarConcluidas={listCompletedTasks}
       onEditarEvento={setEditingEvent}
+      onVincularEvento={vincularEventoAoProjeto}
       onAtualizarTarefa={atualizarTarefa}
       onSalvarAnotacao={(projeto, { title, body }) => notesState.createNote({ title, body, projeto })}
     />
@@ -1438,6 +1469,15 @@ export default function App() {
               temPecas={guardaRoupa.pecas.length > 0}
               onResponder={guardaRoupa.responderLook}
               onAbrirGuardaRoupa={() => setRailAberto('guarda-roupa')}
+            />
+          )}
+
+          {view === 'day' && (
+            <ConvitesNovos
+              convites={convites}
+              onSetPresence={handleSetPresence}
+              onDispensar={(event) => setConvitesDispensados(dispensarConvite(event))}
+              onAbrir={setEditingEvent}
             />
           )}
 

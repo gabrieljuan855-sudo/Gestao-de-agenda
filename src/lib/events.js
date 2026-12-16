@@ -69,7 +69,7 @@ export function currentEvent(events, now = new Date()) {
 // duas agendas (convite que está na sua e na compartilhada), os registros
 // que o próprio app grava (bloco de foco, conclusão de tarefa) e o que não
 // ocupa o seu tempo (informativo, presença não confirmada — `occupies`).
-function ehRegistroDoApp(e) {
+export function ehRegistroDoApp(e) {
   const props = e.extendedProperties?.private || {}
   return Boolean(props[FOCUS_TASK_PROP] || props[TASK_DONE_PROP])
 }

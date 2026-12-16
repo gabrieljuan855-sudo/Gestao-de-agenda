@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  compromissosParaVincular,
   normalizarProjeto,
   normalizarProjetos,
   novoProjeto,
@@ -574,5 +575,35 @@ describe('prazo e tempo ditos em palavras', () => {
     expect(haQuantoTempo(new Date(2026, 11, 6, 23).toISOString(), agora)).toBe('ontem')
     expect(haQuantoTempo(new Date(2026, 10, 6, 12).toISOString(), agora)).toBe('há 31 dias')
     expect(haQuantoTempo('quebrado', agora)).toBe('')
+  })
+})
+
+describe('compromissosParaVincular', () => {
+  const agora = new Date('2026-12-16T10:00:00-03:00')
+  const ev = (id, summary, extra = {}) => ({
+    id,
+    summary,
+    calendarSummary: 'Gestão',
+    start: { dateTime: '2026-12-20T14:00:00-03:00' },
+    end: { dateTime: '2026-12-20T15:00:00-03:00' },
+    ...extra,
+  })
+
+  it('traz os próximos, fora os que já são do projeto, os passados e os registros do app', () => {
+    const lista = [
+      ev('a', 'Reunião de rede'),
+      ev('b', 'Já é do caso', { extendedProperties: { private: { [PROJETO_PROP]: 'caso' } } }),
+      ev('c', 'Audiência #caso'),
+      ev('d', 'Passou', { start: { dateTime: '2026-12-01T14:00:00-03:00' } }),
+      ev('e', 'Foco', { extendedProperties: { private: { gestaoAgendaTarefaId: 't1' } } }),
+      ev('f', 'Cancelado', { status: 'cancelled' }),
+    ]
+    expect(compromissosParaVincular(lista, 'caso', '', agora).map((e) => e.id)).toEqual(['a'])
+  })
+
+  it('filtra por palavra no título ou na agenda, sem acento', () => {
+    const lista = [ev('a', 'Reunião de rede'), ev('b', 'Visita', { calendarSummary: 'Pessoal' })]
+    expect(compromissosParaVincular(lista, 'caso', 'reuniao gestao', agora).map((e) => e.id)).toEqual(['a'])
+    expect(compromissosParaVincular(lista, 'caso', 'pessoal', agora).map((e) => e.id)).toEqual(['b'])
   })
 })

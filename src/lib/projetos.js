@@ -1,5 +1,7 @@
 import { etiqueta } from './gtd.js'
 import { compararPorPrioridadeEPrazo, isOverdueTask } from './tasks.js'
+import { eventStart, ehRegistroDoApp } from './events.js'
+import { semAcento } from './texto.js'
 
 // Um projeto deixou de ser só a etiqueta #nome repetida em várias tarefas: ele
 // tem ficha própria (o que é, como se sabe que terminou, em que pé está), e é
@@ -410,6 +412,24 @@ export function eventoDoProjeto(event, projetoId) {
   const escapado = projetoId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const re = new RegExp(`(^|\\s)#${escapado}(?![\\w-])`, 'i')
   return re.test(event.summary || '') || re.test(event.description || '')
+}
+
+// Os compromissos que dá para trazer para dentro de um projeto: os que vêm
+// pela frente, fora os que já são dele e os registros que o próprio app grava
+// (foco, conclusão). O filtro é por palavra no título ou no nome da agenda,
+// sem acento — "reuniao gestao" acha "Reunião" da agenda "Gestão".
+export function compromissosParaVincular(eventos, projetoId, texto = '', agora = new Date(), max = 30) {
+  const palavras = semAcento(texto).split(/\s+/).filter(Boolean)
+  return eventos
+    .filter((ev) => {
+      if (ev.status === 'cancelled' || ehRegistroDoApp(ev) || eventoDoProjeto(ev, projetoId)) return false
+      const inicio = eventStart(ev)
+      if (!inicio || inicio < agora) return false
+      const onde = semAcento(`${ev.summary || ''} ${ev.calendarSummary || ''}`)
+      return palavras.every((p) => onde.includes(p))
+    })
+    .sort((a, b) => eventStart(a) - eventStart(b))
+    .slice(0, max)
 }
 
 // ---------- panorama: a visão de cima de todos os projetos ----------
