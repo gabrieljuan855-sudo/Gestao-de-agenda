@@ -52,7 +52,7 @@ export async function request(url, options = {}, { retryOnAuth = true } = {}) {
 
 // ---------- Calendar ----------
 
-export const { listCalendars, listEvents, listAcrossCalendars, listAllEvents, createEvent } = criarApiDaAgenda(request)
+export const { listCalendars, listEvents, listAcrossCalendars, listAllEvents, createEvent, createCalendar } = criarApiDaAgenda(request)
 
 // A busca não fica presa ao período que a tela está mostrando: cobre de 6
 // meses atrás a 1 ano à frente, o bastante pra achar tanto um compromisso já

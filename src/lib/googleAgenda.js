@@ -120,5 +120,26 @@ export function criarApiDaAgenda(request) {
     })
   }
 
-  return { listCalendars, listEvents, listAcrossCalendars, listAllEvents, createEvent }
+  // Uma agenda nova na conta (como "CREAS" ou "Gestão"). São duas chamadas
+  // porque o Google separa a agenda (nome, fuso) da forma como ela aparece na
+  // sua lista (cor): a cor mora no calendarList. Se só a cor falhar, a agenda
+  // já existe — devolver erro aí faria a pessoa criar uma segunda igual.
+  async function createCalendar({ nome, cor, fuso }) {
+    const agenda = await request(`${CAL_BASE}/calendars`, {
+      method: 'POST',
+      body: JSON.stringify({ summary: nome, ...(fuso ? { timeZone: fuso } : {}) }),
+    })
+    if (!cor) return agenda
+    try {
+      return await request(`${CAL_BASE}/users/me/calendarList/${encodeURIComponent(agenda.id)}?colorRgbFormat=true`, {
+        method: 'PATCH',
+        body: JSON.stringify({ backgroundColor: cor, foregroundColor: '#ffffff' }),
+      })
+    } catch (err) {
+      console.error('A agenda foi criada, mas a cor não foi aplicada:', err)
+      return agenda
+    }
+  }
+
+  return { listCalendars, listEvents, listAcrossCalendars, listAllEvents, createEvent, createCalendar }
 }
