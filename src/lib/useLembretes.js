@@ -30,7 +30,7 @@ export function avisosSuportados() {
   return typeof window !== 'undefined' && 'Notification' in window
 }
 
-async function mostrar(titulo, opcoes) {
+export async function mostrar(titulo, opcoes) {
   // Pelo service worker a notificação funciona também no app instalado e
   // sobrevive à aba ficar em segundo plano; `new Notification` é a reserva
   // para quando ele não estiver ativo.

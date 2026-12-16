@@ -4,7 +4,7 @@ import ConfirmDialog from '../ConfirmDialog.jsx'
 import AssistenteDoProjeto from '../AssistenteDoProjeto.jsx'
 import ConfigurarProjeto from './ConfigurarProjeto.jsx'
 import OndeParei from './OndeParei.jsx'
-import { ArquivosDoProjeto, CapturaNoProjeto, LinhaDeTarefa, Marcos, rotuloDaOrigem, useCompromissos, useConcluidas } from './partes.jsx'
+import { ArquivosDoProjeto, CapturaNoProjeto, LinhaDeTarefa, Marcos, VincularCompromisso, rotuloDaOrigem, useCompromissos, useConcluidas } from './partes.jsx'
 import { dataCurta, quandoDoEvento, hojeIso, semEtiqueta, tituloDaNota } from './formato.js'
 import { isOverdueTask } from '../../lib/tasks.js'
 import { eventStart } from '../../lib/events.js'
@@ -76,6 +76,7 @@ export default function PaginaDoProjeto({
   buscarEventos,
   buscarConcluidas,
   onEditarEvento,
+  onVincularEvento,
 }) {
   const grupos = tarefasDoProjeto(tasks, projeto.id, ids)
   const anotacoes = notes
@@ -86,6 +87,7 @@ export default function PaginaDoProjeto({
   const [concluindoPendencias, setConcluindoPendencias] = useState(false)
   const [historicoTodo, setHistoricoTodo] = useState(false)
   const [compromissosTodos, setCompromissosTodos] = useState(false)
+  const [vinculando, setVinculando] = useState(false)
   const [resultadoInteiro, setResultadoInteiro] = useState(false)
   const [assistenteAberto, setAssistenteAberto] = useState(false)
   const eventos = useCompromissos(projeto.id, buscarEventos, versaoEventos)
@@ -368,20 +370,42 @@ export default function PaginaDoProjeto({
                 </Bloco>
               )}
 
-              {proximos.length > 0 && (
-                <Bloco
-                  titulo={`Compromissos · ${proximos.length}`}
-                  acao={
-                    proximos.length > RECENTES && (
+              {/* Sempre à vista (mesmo vazio) porque é daqui que se traz um
+                  compromisso que já existe na agenda para o projeto. */}
+              <Bloco
+                titulo={proximos.length ? `Compromissos · ${proximos.length}` : 'Compromissos'}
+                acao={
+                  <span className="projeto-acoes-bloco">
+                    {proximos.length > RECENTES && (
                       <button type="button" className="link-btn" onClick={() => setCompromissosTodos((v) => !v)}>
                         {compromissosTodos ? 'Mostrar menos' : 'Ver todos'}
                       </button>
-                    )
-                  }
-                >
+                    )}
+                    {onVincularEvento && !vinculando && (
+                      <button type="button" className="link-btn" onClick={() => setVinculando(true)}>
+                        + Vincular
+                      </button>
+                    )}
+                  </span>
+                }
+              >
+                {vinculando && (
+                  <VincularCompromisso
+                    projetoId={projeto.id}
+                    buscarEventos={buscarEventos}
+                    onVincular={onVincularEvento}
+                    onFechar={(vinculou) => {
+                      setVinculando(false)
+                      if (vinculou) setVersaoEventos((v) => v + 1)
+                    }}
+                  />
+                )}
+                {proximos.length > 0 ? (
                   <div className="aguardando-lista">{proximos.slice(0, compromissosTodos ? undefined : RECENTES).map(linhaDoEvento)}</div>
-                </Bloco>
-              )}
+                ) : (
+                  !vinculando && <p className="muted projeto-vazio">Nada marcado. Traga um compromisso da agenda com “Vincular”.</p>
+                )}
+              </Bloco>
 
               <Bloco
                 titulo="Anotações"

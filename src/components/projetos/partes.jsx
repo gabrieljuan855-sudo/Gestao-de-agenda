@@ -6,8 +6,8 @@ import { addDays } from '../../lib/dates.js'
 import { parseQuickAdd, descreverQuando } from '../../lib/nlp.js'
 import { construirRecorrencia } from '../../lib/recorrencia.js'
 import { pastaDoProjeto } from '../../lib/googleApi.js'
-import { PROJETO_PROP, adicionarMarco, alternarMarco, removerMarco, eventoDoProjeto } from '../../lib/projetos.js'
-import { dataCurta, hojeIso } from './formato.js'
+import { PROJETO_PROP, adicionarMarco, alternarMarco, removerMarco, eventoDoProjeto, compromissosParaVincular } from '../../lib/projetos.js'
+import { dataCurta, hojeIso, quandoDoEvento } from './formato.js'
 
 // As peças da página do projeto que não mudaram com a reforma da tela:
 // vieram de ProjetosPainel.jsx como estavam.
@@ -223,6 +223,76 @@ export function useCompromissos(projetoId, buscarEventos, versao) {
     }
   }, [projetoId, buscarEventos, versao])
   return eventos
+}
+
+// Trazer para o projeto um compromisso que já está na agenda — inclusive o
+// que outra pessoa marcou. Antes só dava para criar um novo já no projeto, ou
+// abrir o compromisso pela agenda e escolher o projeto no editor.
+export function VincularCompromisso({ projetoId, buscarEventos, onVincular, onFechar }) {
+  const [eventos, setEventos] = useState(null)
+  const [texto, setTexto] = useState('')
+  const [vinculando, setVinculando] = useState(null)
+  const [erro, setErro] = useState(null)
+
+  useEffect(() => {
+    let vivo = true
+    const hoje = new Date()
+    buscarEventos({ timeMin: hoje, timeMax: addDays(hoje, 90) })
+      .then((lista) => vivo && setEventos(lista))
+      .catch(() => vivo && setEventos([]))
+    return () => {
+      vivo = false
+    }
+  }, [buscarEventos])
+
+  const opcoes = eventos ? compromissosParaVincular(eventos, projetoId, texto) : []
+
+  async function vincular(ev) {
+    setVinculando(`${ev.calendarId}-${ev.id}`)
+    setErro(null)
+    try {
+      await onVincular(ev, projetoId)
+      onFechar(true)
+    } catch {
+      setErro('Não deu para vincular este compromisso.')
+      setVinculando(null)
+    }
+  }
+
+  return (
+    <div className="vincular-compromisso">
+      <input
+        type="search"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        placeholder="Procurar compromisso (próximos 90 dias)"
+        aria-label="Procurar compromisso para vincular"
+        autoFocus
+      />
+      {eventos === null ? (
+        <p className="muted">Carregando a agenda…</p>
+      ) : opcoes.length === 0 ? (
+        <p className="muted">Nenhum compromisso encontrado.</p>
+      ) : (
+        <div className="vincular-lista">
+          {opcoes.map((ev) => {
+            const chave = `${ev.calendarId}-${ev.id}`
+            return (
+              <button key={chave} type="button" className="projeto-evento" disabled={Boolean(vinculando)} onClick={() => vincular(ev)}>
+                <span className="projeto-evento-quando">
+                  {quandoDoEvento(ev)}
+                  {ev.calendarSummary ? ` · ${ev.calendarSummary}` : ''}
+                </span>
+                <span className="projeto-evento-titulo">{vinculando === chave ? 'Vinculando…' : ev.summary || '(sem título)'}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {erro && <p className="muted">{erro}</p>}
+      <button type="button" className="link-btn" onClick={() => onFechar(false)}>Cancelar</button>
+    </div>
+  )
 }
 
 // Concluídas dos últimos seis meses, buscadas para esta página: a lista geral
