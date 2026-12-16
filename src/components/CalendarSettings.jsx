@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Modal from './Modal.jsx'
 import { ANTECEDENCIAS } from '../lib/lembretes.js'
 import { avisosSuportados, mostrarAvisoDeTeste } from '../lib/useLembretes.js'
+import { CORES_DE_AGENDA, erroDoNomeDaAgenda, LIMITE_DO_NOME } from '../lib/novaAgenda.js'
 import { pushSuportado, inscricaoAtual, inscreverNesteAparelho, cancelarNesteAparelho, ehIOS, abertoComoApp } from '../lib/pushAvisos.js'
 
 // Ligar os avisos pede a permissão do navegador na hora do clique — é a
@@ -120,7 +121,79 @@ function Avisos({ config, onChange }) {
   )
 }
 
-export default function CalendarSettings({ calendars, prefs, onChange, avisos, onAvisos, onClose }) {
+// Criar uma agenda nova (CREAS, Gestão...) sem sair do app. Ela nasce na sua
+// conta do Google, aparece no Google Agenda como qualquer outra e já entra
+// nesta lista, com os ajustes de "ocupa meu tempo" pelo nome dela.
+function NovaAgenda({ agendas, onCriar }) {
+  const [aberta, setAberta] = useState(false)
+  const [nome, setNome] = useState('')
+  const [cor, setCor] = useState(CORES_DE_AGENDA[5].cor)
+  const [criando, setCriando] = useState(false)
+  const [erro, setErro] = useState(null)
+  const [criada, setCriada] = useState(null)
+
+  if (!aberta) {
+    return (
+      <div className="nova-agenda-fechada">
+        <button type="button" onClick={() => { setAberta(true); setCriada(null) }}>+ Nova agenda</button>
+        {criada && <span className="muted">Agenda "{criada}" criada.</span>}
+      </div>
+    )
+  }
+
+  async function criar(e) {
+    e.preventDefault()
+    const problema = erroDoNomeDaAgenda(nome, agendas)
+    if (problema) {
+      setErro(problema)
+      return
+    }
+    setCriando(true)
+    setErro(null)
+    try {
+      await onCriar({ nome: nome.trim(), cor })
+      setCriada(nome.trim())
+      setNome('')
+      setAberta(false)
+    } catch (err) {
+      setErro(`Não deu para criar: ${err.message}`)
+    } finally {
+      setCriando(false)
+    }
+  }
+
+  return (
+    <form className="nova-agenda" onSubmit={criar}>
+      <label className="field">
+        <span>Nome da nova agenda</span>
+        <input
+          type="text"
+          value={nome}
+          onChange={(e) => { setNome(e.target.value); setErro(null) }}
+          maxLength={LIMITE_DO_NOME}
+          placeholder="Ex.: CREAS"
+          autoFocus
+        />
+      </label>
+      <fieldset className="nova-agenda-cores">
+        <legend>Cor</legend>
+        {CORES_DE_AGENDA.map((c) => (
+          <label key={c.cor} className="cor-de-agenda" title={c.nome}>
+            <input type="radio" name="cor-da-agenda" value={c.cor} checked={cor === c.cor} onChange={() => setCor(c.cor)} aria-label={c.nome} />
+            <span style={{ background: c.cor }} aria-hidden="true" />
+          </label>
+        ))}
+      </fieldset>
+      {erro && <p className="form-error" style={{ margin: 0 }}>{erro}</p>}
+      <div className="nova-agenda-acoes">
+        <button type="button" className="link-btn" onClick={() => { setAberta(false); setErro(null) }}>Cancelar</button>
+        <button type="submit" className="primary" disabled={criando}>{criando ? 'Criando…' : 'Criar agenda'}</button>
+      </div>
+    </form>
+  )
+}
+
+export default function CalendarSettings({ calendars, prefs, onChange, avisos, onAvisos, onCriarAgenda, onClose }) {
   function toggle(calendarId, field) {
     const current = prefs[calendarId] || { occupies: true, needsPresence: false, avisa: true }
     onChange({ ...prefs, [calendarId]: { ...current, [field]: !current[field] } })
@@ -184,6 +257,8 @@ export default function CalendarSettings({ calendars, prefs, onChange, avisos, o
           )
         })}
       </div>
+
+      {onCriarAgenda && <NovaAgenda agendas={calendars} onCriar={onCriarAgenda} />}
 
       <div className="modal-actions">
         <div style={{ flex: 1 }} />

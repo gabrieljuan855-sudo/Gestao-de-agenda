@@ -22,6 +22,7 @@ import {
   carregarSerie,
   pastaDoProjeto,
   updateEvent,
+  createCalendar,
 } from './lib/googleApi.js'
 import {
   LISTA_ENTRADA,
@@ -601,6 +602,20 @@ export default function App() {
       console.error('Não deu para gravar a presença no Google:', err)
       setPresenceError('A escolha foi guardada só neste aparelho: o Google não deixou gravar nesta agenda.')
     }
+  }
+
+  // Agenda nova criada pelo app: depois de criar, a lista é buscada de novo
+  // (e não só acrescentada), para vir com a cor e o papel de acesso do Google.
+  async function handleCriarAgenda({ nome, cor }) {
+    const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone
+    await createCalendar({ nome, cor, fuso })
+    const cals = await listCalendars()
+    const writable = cals.filter((c) => c.accessRole === 'owner' || c.accessRole === 'writer')
+    setCalendars(writable)
+    setAgendasVisiveis(cals)
+    gravarCacheDeAgenda({ calendars: writable })
+    setCalendarPrefs(loadCalendarPrefs(cals))
+    await reload()
   }
 
   function handleCalendarPrefs(next) {
@@ -1663,6 +1678,7 @@ export default function App() {
           calendars={calendars}
           prefs={calendarPrefs}
           onChange={handleCalendarPrefs}
+          onCriarAgenda={handleCriarAgenda}
           avisos={configDeAvisos}
           onAvisos={(c) => {
             setConfigDeAvisos(c)
